@@ -9,6 +9,9 @@ final class MlConfig {
     // Viewfinder modes
     static final int VF_ML_OSD = 0, VF_SLR = 1, VF_FILM_PEEK = 2, VF_FILM_PURE = 3, VF_COUNT = 4;
 
+    // EVF eye-sensor behavior: Clean hides bottom recipe menu in EVF; Pure hides HUD too; LCD keeps same layout
+    static final int EVF_CLEAN = 0, EVF_PURE = 1, EVF_LCD = 2, EVF_COUNT = 3;
+
     // Built-in cropmark modes (0 = off; 1..8 map to official ML .BMP assets; 9..10 vector aspect frames)
     static final int CROP_OFF = 0,
             CROP_239 = 1,
@@ -43,6 +46,7 @@ final class MlConfig {
     static final int[] AEB_THIRDS = { 0, 2, 3, 6 };
 
     int vfStyle = VF_ML_OSD;
+    int evfMode = EVF_CLEAN;
     int crop = CROP_OFF;
     int cropMask = MASK_DIM;
     int grid = GRID_OFF;
@@ -55,6 +59,7 @@ final class MlConfig {
     private String customCrop = "";
 
     void stepVf(int dir) { vfStyle = wrap(vfStyle, dir, VF_COUNT); }
+    void stepEvf(int dir) { evfMode = wrap(evfMode, dir, EVF_COUNT); }
 
     void setSdCrops(String[] files) {
         sdCrops = files != null ? files.clone() : new String[0];
@@ -91,9 +96,22 @@ final class MlConfig {
     int intvSeconds() { return INTV_SEC[clamp(intvSecIdx, INTV_SEC.length, INTV_SEC_DEFAULT)]; }
     int intvFrames() { return INTV_FRAMES[clamp(intvFramesIdx, INTV_FRAMES.length, INTV_FRAMES_DEFAULT)]; }
 
-    /** True when the M-Film rear film door covers LiveView. */
+    /** True when the M-Film rear film door covers LiveView. Looking into EVF opens it unless EVF mode is Same as LCD. */
     boolean filmCurtain(boolean s1Held) {
+        return filmCurtain(s1Held, false);
+    }
+
+    boolean filmCurtain(boolean s1Held, boolean inEvf) {
+        if (inEvf && evfMode != EVF_LCD) return false;
         return vfStyle == VF_FILM_PURE || (vfStyle == VF_FILM_PEEK && !s1Held);
+    }
+
+    boolean hidesPanelInEvf(boolean inEvf) {
+        return inEvf && evfMode != EVF_LCD;
+    }
+
+    boolean hidesHudInEvf(boolean inEvf) {
+        return inEvf && evfMode == EVF_PURE;
     }
 
     /** Bundled Magic Lantern .BMP asset path for built-in cropmarks, or null for Off / vector frames / SD cropmarks. */
@@ -188,6 +206,14 @@ final class MlConfig {
         }
     }
 
+    static String evfLabel(int mode) {
+        switch (clamp(mode, EVF_COUNT, EVF_CLEAN)) {
+            case EVF_PURE: return Lang.t("ml_evf_pure");
+            case EVF_LCD: return Lang.t("ml_evf_lcd");
+            default: return Lang.t("ml_evf_clean");
+        }
+    }
+
     static String cropLabel(int crop) {
         switch (clamp(crop, CROP_COUNT, CROP_OFF)) {
             case CROP_239: return "2.39 Scope";
@@ -257,7 +283,7 @@ final class MlConfig {
     String encode() {
         String safeCustom = customCrop.replace(';', '_');
         return vfStyle + ";" + crop + ";" + cropMask + ";" + grid + ";" + safe + ";"
-                + intvSecIdx + ";" + intvFramesIdx + ";" + aeb + ";" + safeCustom;
+                + intvSecIdx + ";" + intvFramesIdx + ";" + aeb + ";" + safeCustom + ";" + evfMode;
     }
 
     static MlConfig decode(String s) {
@@ -274,6 +300,7 @@ final class MlConfig {
             if (p.length >= 7 && !p[6].isEmpty()) c.intvFramesIdx = clamp(Integer.parseInt(p[6].trim()), INTV_FRAMES.length, INTV_FRAMES_DEFAULT);
             if (p.length >= 8 && !p[7].isEmpty()) c.aeb = clamp(Integer.parseInt(p[7].trim()), AEB_COUNT, AEB_OFF);
             if (p.length >= 9) c.customCrop = p[8].trim();
+            if (p.length >= 10 && !p[9].isEmpty()) c.evfMode = clamp(Integer.parseInt(p[9].trim()), EVF_COUNT, EVF_CLEAN);
             if (c.crop >= CROP_COUNT && c.customCrop.isEmpty()) c.crop = CROP_OFF;
         } catch (NumberFormatException ignored) {
             return new MlConfig();

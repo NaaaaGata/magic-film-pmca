@@ -18,6 +18,7 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -68,6 +69,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private View panel;
     private MlOsdView mlOsd;
+    private ImageView filmArt;
     private PickerView picker;
     private HorizontalScrollView chipScroll;
     private boolean swallowMenuUp = false;
@@ -124,6 +126,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private FilmRoll filmRoll = new FilmRoll();
     private MlConfig mlConfig = new MlConfig();
     private boolean s1Held = false;
+    private boolean inEvf = false;
+    private final EvfSensor evfSensor = new EvfSensor();
     // intervalometer & 3-frame AE bracketing
     private boolean intvRunning = false, aebRunning = false;
     private int intvShot = 0, aebStep = 0;
@@ -223,6 +227,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         ispModel = KeyProbe.prop("model.name"); ispFw = KeyProbe.firmware();
         panel = findViewById(R.id.panel);
         mlOsd = (MlOsdView) findViewById(R.id.ml_osd);
+        filmArt = (ImageView) findViewById(R.id.film_art);
         picker = (PickerView) findViewById(R.id.picker);
         chipScroll = (HorizontalScrollView) findViewById(R.id.chipscroll);
         name = (TextView) findViewById(R.id.name);
@@ -433,6 +438,16 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (last >= 0) recipe = last;
         lastPreviewLog = ""; origFlat = null;
         resumed = true;
+        EvfSensor.enableHighColorFramebuffer();
+        evfSensor.start(handler, new EvfSensor.Listener() {
+            @Override
+            public void onEvfChanged(boolean evf) {
+                if (inEvf != evf) {
+                    inEvf = evf;
+                    render();
+                }
+            }
+        });
         // the image processor is RAM only: a power cycle since the app last ran has made it stock. Without a stored
         // profile it is stock either way (leaving the app puts the stored one back), so nothing needs running
         ispKnown = ispStored == null && !ispClear; ispLive = null; ispClear = false;
@@ -506,6 +521,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         super.onPause();
         resumed = false;
         s1Held = false;
+        inEvf = false;
+        evfSensor.stop();
         stopIntervalometer(false);
         stopAeb(false);
         saveFilmRoll();
@@ -967,6 +984,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     break;
                 case DevTools.TAB_OVL:
                     if (menuSel == DevTools.OVL_VF) { mlConfig.stepVf(dir); saveMlConfig(); }
+                    else if (menuSel == DevTools.OVL_EVF) { mlConfig.stepEvf(dir); saveMlConfig(); }
                     else if (menuSel == DevTools.OVL_PANEL) overlay = DevTools.nextPanel(overlay, dir);
                     else if (menuSel == DevTools.OVL_CROP) { mlConfig.stepCrop(dir); saveMlConfig(); }
                     else if (menuSel == DevTools.OVL_MASK) { mlConfig.stepMask(dir); saveMlConfig(); }
@@ -2339,14 +2357,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         String pos = Favorites.wheelPosition(wheelGroup, recipe, favs, library);
         String now = CardLog.now();
         String clock = now.length() >= 16 ? now.substring(11, 16) : "";
-        boolean curtain = overlay != OV_BROWSER && mlConfig.filmCurtain(s1Held);
-        mlOsd.setState(overlay, overlay == OV_BROWSER, s1Held, mlConfig, filmRoll, cardRoot(), lastMode, r, edit,
+        boolean curtain = overlay != OV_BROWSER && mlConfig.filmCurtain(s1Held, inEvf);
+        mlOsd.setState(overlay, overlay == OV_BROWSER, s1Held, inEvf, mlConfig, filmRoll, cardRoot(), lastMode, r, edit,
                 dirty, edited(), intvRunning, intvShot, aebRunning, clock);
         picker.setVisibility(overlay == OV_BROWSER ? View.VISIBLE : View.GONE);
         if (overlay == OV_BROWSER) { panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); picker.set(recipe, browserCol, browserGroup, favs, library, cardDir != null); return; }
-        if (curtain) { panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); return; }
+        if (curtain || mlConfig.hidesPanelInEvf(inEvf)) { panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); return; }
         if (panelUp(overlay)) {
             panel.setVisibility(View.VISIBLE); mini.setVisibility(View.GONE);
+            if (filmArt != null) filmArt.setImageBitmap(MlAssets.filmArt(this, r, cardRoot()));
             name.setText(Recipes.displayName(r));
             name.setTextColor(row == 0 ? ACCENT : WHITE);
             String original = Recipes.originalName(r);            // a translated name keeps the canonical one under it
@@ -2442,6 +2461,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (filmRoll.blocksRecipeChange()) { showToast(Lang.t("ml_roll_locked"), 3000); return; }
         unlessEditsLost(new Runnable() { public void run() {
             recipe = Favorites.wheel(wheelGroup, recipe, dir, favs, library); showRecipe(); applyPreview(); render();
+            if (mlConfig.hidesPanelInEvf(inEvf)) showToast(Recipes.displayName(library.get(recipe)), 1500);
         } });
     }
 
@@ -2631,6 +2651,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (!s1Held) { s1Held = true; render(); }
                 try { camera.autoFocus(null); } catch (Throwable t) { logPreview("autofocus refused: " + t); }
                 return true;
+            case K_FINDER:
+                if (!inEvf) { inEvf = true; render(); }
+                return true;
             case K_S2: shootKey(); return true;
             case K_MENU: case K_SK1:
                 if (focus) { swallowMenuUp = true; setFocus(false); return true; }
@@ -2668,6 +2691,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case K_S1:
                 if (s1Held) { s1Held = false; render(); }
                 try { camera.cancelAutoFocus(); } catch (Throwable t) {}
+                return true;
+            case K_FINDER:
+                if (inEvf) { inEvf = false; render(); }
                 return true;
             case K_S2: cancelCapture(); return true;
             case K_UP: case K_DOWN: case K_LEFT: case K_RIGHT: case K_PLAY: case K_DISP:

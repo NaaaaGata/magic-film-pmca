@@ -18,7 +18,7 @@ final class Keys {
     // ------------------------------------------------------------ scan codes (com.sony.scalar.sysutil.ScalarInput)
     static final int K_UP = 103, K_DOWN = 108, K_LEFT = 105, K_RIGHT = 106, K_ENTER = 232, K_MENU = 514, K_SK1 = 229,
             K_DELETE = 595, K_SK2 = 513, K_PLAY = 207, K_DISP = 608, K_FN = 520, K_AEL = 532, K_C1 = 622, K_S1 = 516, K_S2 = 518,
-            K_WHEEL_CW = 522, K_WHEEL_CCW = 523, K_DIAL_CW = 525, K_DIAL_CCW = 526, K_MOVIE = 515, K_ZOOM_T = 610, K_ZOOM_W = 611;
+            K_FINDER = 519, K_WHEEL_CW = 522, K_WHEEL_CCW = 523, K_DIAL_CW = 525, K_DIAL_CCW = 526, K_MOVIE = 515, K_ZOOM_T = 610, K_ZOOM_W = 611;
     /** the other rotary codes in ScalarInput: DIAL_2, and DIAL_3, whose clockwise code is the higher one */
     static final int K_DIAL2_CW = 528, K_DIAL2_CCW = 529, K_DIAL3_CW = 635, K_DIAL3_CCW = 634;
     /** the absolute-position codes of the wheel and the top dial: what the key probe asks about, not what a turn sends */

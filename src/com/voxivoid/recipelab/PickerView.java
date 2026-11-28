@@ -1,6 +1,7 @@
 package com.voxivoid.recipelab;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -22,7 +23,8 @@ public class PickerView extends View {
     private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG), sel = new Paint(Paint.ANTI_ALIAS_FLAG),
             head = new Paint(Paint.ANTI_ALIAS_FLAG), item = new Paint(Paint.ANTI_ALIAS_FLAG), small = new Paint(Paint.ANTI_ALIAS_FLAG), rule = new Paint(),
             track = new Paint(Paint.ANTI_ALIAS_FLAG), thumb = new Paint(Paint.ANTI_ALIAS_FLAG), tagBg = new Paint(Paint.ANTI_ALIAS_FLAG),
-            star = new Paint(Paint.ANTI_ALIAS_FLAG), can = new Paint(Paint.ANTI_ALIAS_FLAG);
+            star = new Paint(Paint.ANTI_ALIAS_FLAG), can = new Paint(Paint.ANTI_ALIAS_FLAG),
+            bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF r = new RectF();
     private final float d;
     private final Legend legend;
@@ -127,8 +129,17 @@ public class PickerView extends View {
                 boolean on = idx == selected, active = on && column == 1;
                 if (on) { r.set(x - 4 * d, y, xr, y + rh); c.drawRoundRect(r, 3 * d, 3 * d, active ? sel : outline); }
                 Recipes.Recipe rc = lib.get(idx);
-                drawCanister(c, x, y + rh / 2f, rc.group, active);
-                float tx0 = x + 15 * d;
+                Bitmap art = MlAssets.filmArt(getContext(), rc, null);
+                float tx0;
+                if (art != null && art.getWidth() > 0 && art.getHeight() > 0) {
+                    float aw = 22 * d, ah = 18 * d;
+                    r.set(x, y + (rh - ah) / 2f, x + aw, y + (rh + ah) / 2f);
+                    c.drawBitmap(art, null, r, bmpPaint);
+                    tx0 = x + aw + 6 * d;
+                } else {
+                    drawCanister(c, x, y + rh / 2f, rc.group, active);
+                    tx0 = x + 15 * d;
+                }
                 item.setColor(active ? INK : on ? ACCENT : 0xFFFFFFFF); item.setFakeBoldText(on);
                 // under the name only what tells recipes apart: the brand in All and Favorites, the canonical name under a
                 // translated one — the values are on the chips once it is picked. A row with neither centres its name

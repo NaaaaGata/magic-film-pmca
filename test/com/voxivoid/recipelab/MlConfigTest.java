@@ -8,15 +8,24 @@ class MlConfigTest {
     @Test void defaultsAndRoundTrip() {
         MlConfig c = new MlConfig();
         assertEquals(MlConfig.VF_ML_OSD, c.vfStyle);
+        assertEquals(MlConfig.EVF_CLEAN, c.evfMode);
+        assertTrue(c.hidesPanelInEvf(true));
+        assertFalse(c.hidesPanelInEvf(false));
         assertFalse(c.filmCurtain(false));
         c.stepVf(+1);
         c.stepVf(+1);
         assertEquals(MlConfig.VF_FILM_PEEK, c.vfStyle);
         assertTrue(c.filmCurtain(false));
+        assertFalse(c.filmCurtain(false, true)); // looking into EVF opens M-Film door
         assertFalse(c.filmCurtain(true));
         c.stepVf(+1);
         assertEquals(MlConfig.VF_FILM_PURE, c.vfStyle);
         assertTrue(c.filmCurtain(true));
+        assertFalse(c.filmCurtain(true, true));
+
+        c.stepEvf(+1);
+        assertEquals(MlConfig.EVF_PURE, c.evfMode);
+        assertTrue(c.hidesHudInEvf(true));
 
         c.stepCrop(+1);
         c.stepMask(+1);
@@ -28,6 +37,7 @@ class MlConfigTest {
 
         MlConfig back = MlConfig.decode(c.encode());
         assertEquals(c.vfStyle, back.vfStyle);
+        assertEquals(c.evfMode, back.evfMode);
         assertEquals(c.crop, back.crop);
         assertEquals(c.cropMask, back.cropMask);
         assertEquals(c.grid, back.grid);

@@ -25,6 +25,10 @@ final class MlAssets {
     private static Bitmap logoBmp;
     private static boolean logoTried;
     private static final Map<Integer, Bitmap> ICONS = new HashMap<Integer, Bitmap>();
+    private static final Map<String, Bitmap> FILM_ARTS = new HashMap<String, Bitmap>();
+
+    private static String activeSdFilmKey;
+    private static Bitmap activeSdFilmBmp;
 
     private static String activeCropKey;
     private static Bitmap activeCropBmp;
@@ -53,6 +57,52 @@ final class MlAssets {
             logoBmp = loadPng(c, "ml/logo.png");
         }
         return logoBmp;
+    }
+
+    /** 35mm film-box + canister artwork: checks RECIPLAB/FILMS on SD card first, then bundled assets/ml/films/. */
+    static synchronized Bitmap filmArt(Context c, Recipes.Recipe r, File cardRoot) {
+        if (c == null || r == null) return null;
+        if (cardRoot != null) {
+            File dir = new File(new File(cardRoot, CardLog.DIR), FilmRoll.FILM_SD_SUBDIR);
+            if (dir.isDirectory()) {
+                for (String cand : FilmRoll.sdFilmCandidates(r)) {
+                    File f = new File(dir, cand);
+                    if (f.isFile() && f.length() > 0 && f.length() <= 512 * 1024) {
+                        String key = f.getPath() + ":" + f.lastModified();
+                        if (key.equals(activeSdFilmKey) && activeSdFilmBmp != null) return activeSdFilmBmp;
+                        Bitmap sdBmp = decodeSdFilm(f);
+                        if (sdBmp != null) {
+                            if (activeSdFilmBmp != null) activeSdFilmBmp.recycle();
+                            activeSdFilmKey = key;
+                            activeSdFilmBmp = sdBmp;
+                            return activeSdFilmBmp;
+                        }
+                    }
+                }
+            }
+        }
+        String assetKey = FilmRoll.filmArtKey(r);
+        if (FILM_ARTS.containsKey(assetKey)) return FILM_ARTS.get(assetKey);
+        Bitmap b = loadPng(c, "ml/films/" + assetKey + ".png");
+        FILM_ARTS.put(assetKey, b);
+        return b;
+    }
+
+    private static Bitmap decodeSdFilm(File f) {
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getPath(), bounds);
+            int maxDim = Math.max(bounds.outWidth, bounds.outHeight);
+            int sample = 1;
+            while (maxDim / sample > 240) sample *= 2;
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            return BitmapFactory.decodeFile(f.getPath(), opts);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     /** Official Magic Lantern icon PNG for menu tabs and rows, or null if handled by vector fallback. */

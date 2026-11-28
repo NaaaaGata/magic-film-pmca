@@ -151,6 +151,52 @@ final class FilmRoll {
         }
     }
 
+    static final String FILM_SD_SUBDIR = "FILMS";
+
+    /** Maps any recipe to one of the 17 bundled 35mm film-box & canister PNG keys under assets/ml/films/. */
+    static String filmArtKey(Recipes.Recipe r) {
+        if (r == null || r.group == 12 || r.hasProfile()) return "sony_isp";
+        if (r.isCustom()) return "kodak_portra";
+        String n = r.name != null ? r.name : "";
+        switch (r.group) {
+            case 0: return "sony_isp";
+            case 1:
+                if (n.contains("Velvia")) return "fuji_velvia";
+                if (n.contains("Provia")) return "fuji_provia";
+                if (n.contains("Acros")) return "fuji_acros";
+                if (n.contains("Sepia")) return "fuji_chrome";
+                return "fuji_chrome";
+            case 2:
+                if (n.contains("Fortia")) return "fuji_velvia";
+                if (n.contains("Pro 400H") || n.contains("Natura")) return "fuji_chrome";
+                return "fuji_superia";
+            case 3:
+                if (n.contains("Portra")) return "kodak_portra";
+                if (n.contains("Ektar") || n.contains("Ektachrome") || n.contains("Kodachrome")) return "kodak_ektar";
+                if (n.contains("Vision")) return "kodak_vision";
+                if (n.contains("Tri-X") || n.contains("T-Max")) return "kodak_trix";
+                return "kodak_gold";
+            case 4:
+                return n.contains("Cinestill") ? "cinestill_800t" : "kodak_vision";
+            case 5: return "ricoh_gr";
+            case 6: return "leica_range";
+            case 7: return "kodak_portra";
+            case 8: return n.contains("Nikon") ? "kodak_ektar" : "agfa_vista";
+            case 9: return n.contains("Monochrome") ? "ilford_hp5" : "fuji_superia";
+            case 10: return n.contains("Polaroid") ? "polaroid_instax" : "agfa_vista";
+            case 11: return "ilford_hp5";
+            default: return "sony_isp";
+        }
+    }
+
+    /** Candidate filenames checked under RECIPLAB/FILMS on the SD card before falling back to bundled artwork. */
+    static String[] sdFilmCandidates(Recipes.Recipe r) {
+        if (r == null) return new String[0];
+        String slug = Lang.slug(r.name);
+        String key = filmArtKey(r);
+        return new String[] { slug + ".png", slug + ".jpg", key + ".png", key + ".jpg" };
+    }
+
     private static int clampMode(int m) { return m >= 0 && m < MODES ? m : OFF; }
     private static String pad2(int n) { return n < 10 ? "0" + n : String.valueOf(n); }
 }

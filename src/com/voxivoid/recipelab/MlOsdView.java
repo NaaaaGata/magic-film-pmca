@@ -36,6 +36,7 @@ public class MlOsdView extends View {
     private int overlay = Params.OV_FULL;
     private boolean browserOpen = false;
     private boolean s1Held = false;
+    private boolean inEvf = false;
     private MlConfig cfg = new MlConfig();
     private FilmRoll roll = new FilmRoll();
     private File cardRoot;
@@ -73,12 +74,13 @@ public class MlOsdView extends View {
         }
     }
 
-    public void setState(int overlay, boolean browserOpen, boolean s1Held, MlConfig cfg, FilmRoll roll,
+    public void setState(int overlay, boolean browserOpen, boolean s1Held, boolean inEvf, MlConfig cfg, FilmRoll roll,
                          File cardRoot, String sceneMode, Recipes.Recipe recipe, int[] edit, boolean dirty, boolean edited,
                          boolean intvRunning, int intvShot, boolean aebRunning, String clock) {
         this.overlay = overlay;
         this.browserOpen = browserOpen;
         this.s1Held = s1Held;
+        this.inEvf = inEvf;
         this.cfg = cfg != null ? cfg : new MlConfig();
         this.roll = roll != null ? roll : new FilmRoll();
         this.cardRoot = cardRoot;
@@ -100,7 +102,7 @@ public class MlOsdView extends View {
         float w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
 
-        if (cfg.filmCurtain(s1Held)) {
+        if (cfg.filmCurtain(s1Held, inEvf)) {
             drawFilmBack(c, w, h);
             return;
         }
@@ -144,11 +146,14 @@ public class MlOsdView extends View {
             c.drawRect(sl, st, sl + sw, st + sh, stroke);
         }
 
-        // 2. HUD per viewfinder mode
-        if (cfg.vfStyle == MlConfig.VF_ML_OSD && overlay != Params.OV_HIDDEN) {
-            drawMlTopBar(c, w);
-        } else if (cfg.vfStyle == MlConfig.VF_SLR) {
+        // 2. HUD per viewfinder mode (EVF Pure hides HUD; EVF Clean on Film Back uses SLR meter)
+        if (cfg.hidesHudInEvf(inEvf)) return;
+        boolean evfFilmSlr = inEvf && cfg.evfMode == MlConfig.EVF_CLEAN
+                && (cfg.vfStyle == MlConfig.VF_FILM_PEEK || cfg.vfStyle == MlConfig.VF_FILM_PURE);
+        if (cfg.vfStyle == MlConfig.VF_SLR || evfFilmSlr) {
             drawSlrFinder(c, w, h);
+        } else if (cfg.vfStyle == MlConfig.VF_ML_OSD && overlay != Params.OV_HIDDEN) {
+            drawMlTopBar(c, w);
         }
     }
 
@@ -274,8 +279,8 @@ public class MlOsdView extends View {
         c.drawRect(r, stroke);
 
         if (overlay == Params.OV_HIDDEN) return;
-        // Dock SLR meter bar at top when bottom panel is up, else at bottom
-        boolean topDock = Params.panelUp(overlay);
+        // Dock SLR meter bar at top when bottom panel is up (and not hidden in EVF), else at bottom
+        boolean topDock = Params.panelUp(overlay) && !cfg.hidesPanelInEvf(inEvf);
         float barH = 26 * d;
         float top = topDock ? 0 : h - barH;
         fill.setColor(0xDE040609);
@@ -380,18 +385,31 @@ public class MlOsdView extends View {
         c.drawRoundRect(r, 2 * d, 2 * d, fill);
 
         float tx = cardL + 12 * d;
+        float artTop = cardT + 14 * d;
+        Bitmap art = MlAssets.filmArt(getContext(), recipe, cardRoot);
+        if (art != null && art.getWidth() > 0 && art.getHeight() > 0) {
+            float maxH = Math.min(72 * d, Math.max(36 * d, cardH * 0.40f));
+            float maxW = cardW * 0.44f;
+            float sc = Math.min(maxW / art.getWidth(), maxH / art.getHeight());
+            float aw = art.getWidth() * sc, ah = art.getHeight() * sc;
+            r.set(cardL + cardW - 10 * d - aw, cardT + 14 * d, cardL + cardW - 10 * d, cardT + 14 * d + ah);
+            c.drawBitmap(art, null, r, bmpPaint);
+            artTop = Math.max(artTop, cardT + 14 * d);
+        }
+        float textW = art != null ? Math.max(60 * d, cardW * 0.50f - 14 * d) : cardW - 24 * d;
+
         filmTitle.setTextSize(11 * d);
         filmTitle.setColor(accent);
-        c.drawText(FilmRoll.brandCode(recipe), tx, cardT + 26 * d, filmTitle);
+        c.drawText(FilmRoll.brandCode(recipe), tx, artTop + 12 * d, filmTitle);
 
         String stockName = recipe != null ? Recipes.displayName(recipe) : "NO FILM";
         final Paint namePaint = isAscii(stockName) ? filmTitle : uiBold;
-        namePaint.setTextSize((isAscii(stockName) ? 21 : 17) * d);
+        namePaint.setTextSize((isAscii(stockName) ? 20 : 16) * d);
         namePaint.setColor(0xFFFFFFFF);
         String fittedName = TextFit.ellipsize(stockName, new TextFit.Width() {
             public float of(String s, int a, int b) { return namePaint.measureText(s, a, b); }
-        }, cardW - 24 * d);
-        c.drawText(fittedName, tx, cardT + 50 * d, namePaint);
+        }, textW);
+        c.drawText(fittedName, tx, artTop + 36 * d, namePaint);
 
         String sub = recipe != null ? Recipes.originalName(recipe) : null;
         if (sub == null && recipe != null) sub = recipe.summary();
@@ -400,8 +418,8 @@ public class MlOsdView extends View {
             ui.setColor(0x88FFFFFF);
             String fittedSub = TextFit.ellipsize(sub, new TextFit.Width() {
                 public float of(String s, int a, int b) { return ui.measureText(s, a, b); }
-            }, cardW - 24 * d);
-            c.drawText(fittedSub, tx, cardT + 66 * d, ui);
+            }, textW);
+            c.drawText(fittedSub, tx, artTop + 53 * d, ui);
         }
 
         // DX barcode along bottom of film tab

@@ -30,7 +30,7 @@ final class DevTools {
     /** TAB_FILM rows */
     static final int FILM_BROWSE = 0, FILM_NEW = 1, FILM_ROLL = 2, FILM_LOCK = 3, FILM_REWIND = 4, FILM_ROWS = 5;
     /** TAB_OVL rows */
-    static final int OVL_VF = 0, OVL_PANEL = 1, OVL_CROP = 2, OVL_MASK = 3, OVL_GRID = 4, OVL_SAFE = 5, OVL_ROWS = 6;
+    static final int OVL_VF = 0, OVL_EVF = 1, OVL_PANEL = 2, OVL_CROP = 3, OVL_MASK = 4, OVL_GRID = 5, OVL_SAFE = 6, OVL_ROWS = 7;
     /** TAB_SHOOT rows */
     static final int SHOOT_INTV_RUN = 0, SHOOT_INTV_SEC = 1, SHOOT_INTV_FRAMES = 2, SHOOT_AEB = 3, SHOOT_ROWS = 4;
     /** TAB_EXPO rows */
@@ -45,11 +45,11 @@ final class DevTools {
             IC_SNAPSHOT = 7, IC_LOCK = 8, IC_SAMPLES = 9, IC_CLOCK = 10, IC_KEYS = 11, IC_REPORT = 12, IC_TRANSFER = 13,
             IC_SYNC = 14, IC_QR = 15, IC_REEL = 16, IC_FINDER = 17, IC_CROP = 18, IC_MASK = 19, IC_GRID = 20,
             IC_SAFE = 21, IC_INTV = 22, IC_BRACKET = 23, IC_QUALITY = 24, IC_WB = 25, IC_DRO = 26,
-            IC_TAB_LINK = 27, IC_TAB_SYS = 28;
+            IC_TAB_LINK = 27, IC_TAB_SYS = 28, IC_EVF = 29;
 
     private static final int[] TAB_ICONS = { IC_REEL, IC_FINDER, IC_INTV, IC_QUALITY, IC_TAB_LINK, IC_TAB_SYS };
     private static final int[] FILM_ICONS = { IC_BROWSE, IC_NEW, IC_REEL, IC_LOCK, IC_RESET };
-    private static final int[] OVL_ICONS = { IC_FINDER, IC_PANEL, IC_CROP, IC_MASK, IC_GRID, IC_SAFE };
+    private static final int[] OVL_ICONS = { IC_FINDER, IC_EVF, IC_PANEL, IC_CROP, IC_MASK, IC_GRID, IC_SAFE };
     private static final int[] SHOOT_ICONS = { IC_INTV, IC_CLOCK, IC_SAMPLES, IC_BRACKET };
     private static final int[] EXPO_ICONS = { IC_QUALITY, IC_WB, IC_DRO, IC_RESET };
     private static final int[] LINK_ICONS = { IC_QR, IC_TRANSFER, IC_SYNC };
@@ -132,6 +132,7 @@ final class DevTools {
             case TAB_OVL:
                 switch (row) {
                     case OVL_VF: return Lang.t("ml_row_vf");
+                    case OVL_EVF: return Lang.t("ml_row_evf");
                     case OVL_PANEL: return Lang.t("menu_panel");
                     case OVL_CROP: return Lang.t("ml_row_crop");
                     case OVL_MASK: return Lang.t("ml_row_mask");
@@ -191,6 +192,7 @@ final class DevTools {
             case TAB_OVL:
                 switch (row) {
                     case OVL_VF: return Lang.t("ml_row_vf_detail");
+                    case OVL_EVF: return Lang.t("ml_row_evf_detail");
                     case OVL_PANEL: return Lang.t("menu_panel_detail");
                     case OVL_CROP: return Lang.t("ml_row_crop_detail");
                     case OVL_MASK: return Lang.t("ml_row_mask_detail");
@@ -242,6 +244,7 @@ final class DevTools {
             case TAB_OVL:
                 switch (row) {
                     case OVL_VF: return ml != null ? MlConfig.vfLabel(ml.vfStyle) : MlConfig.vfLabel(MlConfig.VF_ML_OSD);
+                    case OVL_EVF: return ml != null ? MlConfig.evfLabel(ml.evfMode) : MlConfig.evfLabel(MlConfig.EVF_CLEAN);
                     case OVL_PANEL: return panelLabel(overlay);
                     case OVL_CROP: return ml != null ? ml.currentCropLabel() : Lang.t("value_off");
                     case OVL_MASK: return ml != null ? MlConfig.maskLabel(ml.cropMask) : MlConfig.maskLabel(MlConfig.MASK_DIM);
@@ -280,6 +283,7 @@ final class DevTools {
                 return DOT_NONE;
             case TAB_OVL:
                 if (row == OVL_VF) return ml != null && ml.vfStyle != MlConfig.VF_ML_OSD ? DOT_ON : DOT_OFF;
+                if (row == OVL_EVF) return ml != null && ml.evfMode != MlConfig.EVF_LCD ? DOT_ON : DOT_OFF;
                 if (row == OVL_PANEL) return Params.panelUp(overlay) ? DOT_ON : DOT_OFF;
                 if (row == OVL_CROP) return ml != null && ml.crop != MlConfig.CROP_OFF ? DOT_ON : DOT_OFF;
                 if (row == OVL_MASK) return ml != null && ml.crop != MlConfig.CROP_OFF ? DOT_ON : DOT_OFF;

@@ -494,6 +494,11 @@ public class MenuView extends View {
                 c.drawRect(box, glyph);
                 c.drawCircle(cx, cy, s * 0.35f, glyph);
                 return;
+            case DevTools.IC_EVF:
+                box.set(cx - s, cy - s * 0.55f, cx + s, cy + s * 0.55f);
+                c.drawOval(box, glyph);
+                c.drawCircle(cx, cy, s * 0.28f, glyph);
+                return;
             case DevTools.IC_CROP:
                 box.set(cx - s, cy - s * 0.55f, cx + s, cy + s * 0.55f);
                 c.drawRect(box, glyph);

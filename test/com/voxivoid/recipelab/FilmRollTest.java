@@ -1,7 +1,10 @@
 package com.voxivoid.recipelab;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.File;
+import java.nio.file.Files;
 import org.junit.jupiter.api.Test;
 
 class FilmRollTest {
@@ -71,5 +74,20 @@ class FilmRollTest {
         assertFalse(empty.enabled());
         FilmRoll bad = FilmRoll.decode("bad;data");
         assertFalse(bad.enabled());
+    }
+
+    @Test void everyBuiltInRecipeMapsToExistingFilmArtworkPng() throws Exception {
+        File dir = new File("assets/ml/films");
+        assumeTrue(dir.isDirectory(), "run from repository root");
+        for (Recipes.Recipe recipe : Recipes.ALL) {
+            String key = FilmRoll.filmArtKey(recipe);
+            assertNotNull(key);
+            File png = new File(dir, key + ".png");
+            assertTrue(png.isFile(), "missing film artwork " + png + " for " + recipe.name);
+            byte[] bytes = Files.readAllBytes(png.toPath());
+            assertTrue(bytes.length > 1000, "unexpectedly small png " + png);
+            assertEquals(6, bytes[25] & 0xff, png + " should be RGBA PNG");
+        }
+        assertTrue(FilmRoll.sdFilmCandidates(Recipes.ALL[0]).length >= 4);
     }
 }

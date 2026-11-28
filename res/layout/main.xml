@@ -27,88 +27,110 @@
         android:paddingTop="14dp"
         android:paddingBottom="8dp">
 
-        <!-- brand and position, over the name: "FUJI SIM   2 / 18" -->
-        <TextView
-            android:id="@+id/count"
-            android:layout_width="fill_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="-1dp"
-            android:textSize="11sp"
-            android:textColor="#B3FFFFFF"
-            android:singleLine="true" />
-
-        <!-- name, then its badges. The row is as wide as its content, so the badges sit right after a short name; the
-             name alone has a weight, so it alone gives way — cut with an ellipsis — when everything does not fit -->
+        <!-- film canister / box artwork beside recipe header -->
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="fill_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical">
-            <TextView
-                android:id="@+id/name"
-                android:layout_width="wrap_content"
+
+            <ImageView
+                android:id="@+id/film_art"
+                android:layout_width="56dp"
+                android:layout_height="42dp"
+                android:layout_marginRight="10dp"
+                android:scaleType="fitCenter" />
+
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:ellipsize="end"
-                android:textSize="21sp"
-                android:textStyle="bold"
-                android:textColor="#FFFFFFFF"
-                android:shadowColor="#AA000000"
-                android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2"
-                android:singleLine="true" />
-            <TextView
-                android:id="@+id/badge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginLeft="10dp"
-                android:paddingLeft="7dp" android:paddingRight="7dp"
-                android:paddingTop="2dp" android:paddingBottom="2dp"
-                android:textSize="10sp"
-                android:textStyle="bold"
-                android:textColor="#FFFFFFFF"
-                android:background="@drawable/badge_ok" />
-            <!-- beside ACTIVE / PREVIEW while the recipe has edits: the two say different things -->
-            <TextView
-                android:id="@+id/edited"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginLeft="4dp"
-                android:paddingLeft="7dp" android:paddingRight="7dp"
-                android:paddingTop="2dp" android:paddingBottom="2dp"
-                android:textSize="10sp"
-                android:textStyle="bold"
-                android:textColor="#FFFFFFFF"
-                android:background="@drawable/badge_edited"
-                android:visibility="gone" />
-            <TextView
-                android:id="@+id/tag"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginLeft="6dp"
-                android:paddingLeft="5dp" android:paddingRight="5dp"
-                android:paddingTop="2dp" android:paddingBottom="2dp"
-                android:textSize="9sp"
-                android:textStyle="bold"
-                android:textColor="#DDFFFFFF"
-                android:background="@drawable/chip" />
-            <com.voxivoid.recipelab.StarView
-                android:id="@+id/fav"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginLeft="6dp"
-                android:visibility="gone" />
-        </LinearLayout>
+                android:orientation="vertical">
 
-        <!-- the canonical name under a translated one (Recipes.originalName) -->
-        <TextView
-            android:id="@+id/name_original"
-            android:layout_width="fill_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="-1dp"
-            android:textSize="9sp"
-            android:textColor="#8FFFFFFF"
-            android:singleLine="true"
-            android:visibility="gone" />
+                <!-- brand and position, over the name: "FUJI SIM   2 / 18" -->
+                <TextView
+                    android:id="@+id/count"
+                    android:layout_width="fill_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="-1dp"
+                    android:textSize="11sp"
+                    android:textColor="#B3FFFFFF"
+                    android:singleLine="true" />
+
+                <!-- name, then its badges. The row is as wide as its content, so the badges sit right after a short name; the
+                     name alone has a weight, so it alone gives way — cut with an ellipsis — when everything does not fit -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:id="@+id/name"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:textSize="21sp"
+                        android:textStyle="bold"
+                        android:textColor="#FFFFFFFF"
+                        android:shadowColor="#AA000000"
+                        android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2"
+                        android:singleLine="true" />
+                    <TextView
+                        android:id="@+id/badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="10dp"
+                        android:paddingLeft="7dp" android:paddingRight="7dp"
+                        android:paddingTop="2dp" android:paddingBottom="2dp"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        android:textColor="#FFFFFFFF"
+                        android:background="@drawable/badge_ok" />
+                    <!-- beside ACTIVE / PREVIEW while the recipe has edits: the two say different things -->
+                    <TextView
+                        android:id="@+id/edited"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="4dp"
+                        android:paddingLeft="7dp" android:paddingRight="7dp"
+                        android:paddingTop="2dp" android:paddingBottom="2dp"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        android:textColor="#FFFFFFFF"
+                        android:background="@drawable/badge_edited"
+                        android:visibility="gone" />
+                    <TextView
+                        android:id="@+id/tag"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="6dp"
+                        android:paddingLeft="5dp" android:paddingRight="5dp"
+                        android:paddingTop="2dp" android:paddingBottom="2dp"
+                        android:textSize="9sp"
+                        android:textStyle="bold"
+                        android:textColor="#DDFFFFFF"
+                        android:background="@drawable/chip" />
+                    <com.voxivoid.recipelab.StarView
+                        android:id="@+id/fav"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="6dp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <!-- the canonical name under a translated one (Recipes.originalName) -->
+                <TextView
+                    android:id="@+id/name_original"
+                    android:layout_width="fill_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="-1dp"
+                    android:textSize="9sp"
+                    android:textColor="#8FFFFFFF"
+                    android:singleLine="true"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
 
         <TextView
             android:id="@+id/meta"
