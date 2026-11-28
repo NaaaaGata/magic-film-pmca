@@ -438,16 +438,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (last >= 0) recipe = last;
         lastPreviewLog = ""; origFlat = null;
         resumed = true;
-        EvfSensor.enableHighColorFramebuffer();
-        evfSensor.start(handler, new EvfSensor.Listener() {
-            @Override
-            public void onEvfChanged(boolean evf) {
-                if (inEvf != evf) {
-                    inEvf = evf;
-                    render();
-                }
-            }
-        });
+        EvfSensor.ensureCameraFramebuffer();
         // the image processor is RAM only: a power cycle since the app last ran has made it stock. Without a stored
         // profile it is stock either way (leaving the app puts the stored one back), so nothing needs running
         ispKnown = ispStored == null && !ispClear; ispLive = null; ispClear = false;
@@ -462,6 +453,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         logOpen();
         showRecipe();                                          // with the edits last applied, when the camera still holds them
         applyPreview(); render();
+        evfSensor.start(handler, new EvfSensor.Listener() {
+            @Override
+            public void onEvfChanged(boolean evf) {
+                if (inEvf != evf) {
+                    inEvf = evf;
+                    render();
+                }
+            }
+        });
         if (!prefs.getBoolean("keysNoticeSeen", false)) {               // the keys moved in this build (issue #18): say so once
             showToast(Keys.notice(), 8000);
             prefs.edit().putBoolean("keysNoticeSeen", true).commit();
@@ -2365,7 +2365,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (curtain || mlConfig.hidesPanelInEvf(inEvf)) { panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); return; }
         if (panelUp(overlay)) {
             panel.setVisibility(View.VISIBLE); mini.setVisibility(View.GONE);
-            if (filmArt != null) filmArt.setImageBitmap(MlAssets.filmArt(this, r, cardRoot()));
+            if (filmArt != null) {
+                filmArt.setImageBitmap(MlAssets.filmArt(this, r, cardRoot()));
+                if (filmArt.getDrawable() != null) filmArt.getDrawable().setDither(true);
+            }
             name.setText(Recipes.displayName(r));
             name.setTextColor(row == 0 ? ACCENT : WHITE);
             String original = Recipes.originalName(r);            // a translated name keeps the canonical one under it

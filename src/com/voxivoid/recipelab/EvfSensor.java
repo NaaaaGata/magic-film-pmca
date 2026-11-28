@@ -10,8 +10,8 @@ import java.lang.reflect.Proxy;
  * Reflective interface to Sony's {@code com.sony.scalar.hardware.avio.DisplayManager} and
  * {@code Gpelibrary} so the app requires no Sony stub jar.
  *
- * - {@link #enableHighColorFramebuffer()} switches ScalarA's OSD framebuffer from RGBA4444 to
- *   ABGR8888 so 35mm film artwork renders without 4-bit color banding.
+ * - {@link #ensureCameraFramebuffer()} forces {@code GS_FRAMEBUFFER_TYPE.RGBA4444}, which
+ *   Sony ScalarA cameras require for hardware {@code CameraEx} LiveView compositing.
  * - {@link #start(Handler, Listener)} tracks EVF eye-sensor switches ({@code DEVICE_ID_FINDER}).
  */
 final class EvfSensor {
@@ -23,14 +23,14 @@ final class EvfSensor {
     private String finderId = "DEVICE_ID_FINDER";
     private boolean started = false;
 
-    static void enableHighColorFramebuffer() {
+    static void ensureCameraFramebuffer() {
         try {
             Class<?> gpe = Class.forName("com.sony.scalar.sysutil.didep.Gpelibrary");
             Class<?> fbEnum = Class.forName("com.sony.scalar.sysutil.didep.Gpelibrary$GS_FRAMEBUFFER_TYPE");
             Object[] constants = fbEnum.getEnumConstants();
             if (constants == null) return;
             for (Object c : constants) {
-                if ("ABGR8888".equals(String.valueOf(c))) {
+                if ("RGBA4444".equals(String.valueOf(c))) {
                     gpe.getMethod("changeFrameBufferPixel", fbEnum).invoke(null, c);
                     return;
                 }

@@ -29,7 +29,7 @@ public class MlOsdView extends View {
             dim = new Paint(), mono = new Paint(Paint.ANTI_ALIAS_FLAG), monoBold = new Paint(Paint.ANTI_ALIAS_FLAG),
             ui = new Paint(Paint.ANTI_ALIAS_FLAG), uiBold = new Paint(Paint.ANTI_ALIAS_FLAG),
             filmTitle = new Paint(Paint.ANTI_ALIAS_FLAG),
-            bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG),
+            bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG),
             seg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
 
