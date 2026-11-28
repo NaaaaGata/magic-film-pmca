@@ -16,7 +16,7 @@ import android.view.View;
  * has no arrow glyphs.
  */
 public class KeyboardView extends View {
-    private static final int ACCENT = 0xFFF2B85C, INK = 0xFF1A1208;
+    private static final int ACCENT = 0xFF38BDF8, INK = 0xFF061018;
 
     private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG), head = new Paint(Paint.ANTI_ALIAS_FLAG), field = new Paint(Paint.ANTI_ALIAS_FLAG),
             box = new Paint(Paint.ANTI_ALIAS_FLAG), err = new Paint(Paint.ANTI_ALIAS_FLAG), cell = new Paint(Paint.ANTI_ALIAS_FLAG),
@@ -33,7 +33,7 @@ public class KeyboardView extends View {
         super(c, a);
         d = c.getResources().getDisplayMetrics().density;
         legend = new Legend(d);
-        bg.setColor(0xF0101010);
+        bg.setColor(0xF2080B10);
         head.setColor(ACCENT); head.setTextSize(9 * d); head.setFakeBoldText(true);
         field.setTextSize(17 * d); field.setFakeBoldText(true);
         box.setColor(ACCENT); box.setStyle(Paint.Style.STROKE); box.setStrokeWidth(1.5f * d);

@@ -17,12 +17,12 @@ import java.util.List;
  * (the custom recipes from the memory card, A to Z); the rest are the brands.
  */
 public class PickerView extends View {
-    private static final int ACCENT = 0xFFF2B85C, INK = 0xFF1A1208;
+    private static final int ACCENT = 0xFF38BDF8, INK = 0xFF061018, STAR_AMBER = 0xFFF59E0B;
 
     private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG), sel = new Paint(Paint.ANTI_ALIAS_FLAG),
             head = new Paint(Paint.ANTI_ALIAS_FLAG), item = new Paint(Paint.ANTI_ALIAS_FLAG), small = new Paint(Paint.ANTI_ALIAS_FLAG), rule = new Paint(),
             track = new Paint(Paint.ANTI_ALIAS_FLAG), thumb = new Paint(Paint.ANTI_ALIAS_FLAG), tagBg = new Paint(Paint.ANTI_ALIAS_FLAG),
-            star = new Paint(Paint.ANTI_ALIAS_FLAG);
+            star = new Paint(Paint.ANTI_ALIAS_FLAG), can = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private final float d;
     private final Legend legend;
@@ -37,15 +37,15 @@ public class PickerView extends View {
         super(c, a);
         d = c.getResources().getDisplayMetrics().density;
         legend = new Legend(d);
-        bg.setColor(0xF0101010);
-        edge.setColor(0x66F2B85C); edge.setStyle(Paint.Style.STROKE); edge.setStrokeWidth(d);
+        bg.setColor(0xF2080B10);
+        edge.setColor(0x6638BDF8); edge.setStyle(Paint.Style.STROKE); edge.setStrokeWidth(d);
         sel.setColor(ACCENT);
         outline.setColor(ACCENT); outline.setStyle(Paint.Style.STROKE); outline.setStrokeWidth(1.5f * d);
         head.setColor(0x99FFFFFF); head.setTextSize(9 * d); head.setFakeBoldText(true);
         item.setColor(0xFFFFFFFF); item.setTextSize(13 * d);
         small.setColor(0x99FFFFFF); small.setTextSize(10 * d);
-        rule.setColor(0x33FFFFFF);
-        track.setColor(0x26FFFFFF); thumb.setColor(0xCCF2B85C);
+        rule.setColor(0x3338BDF8);
+        track.setColor(0x26FFFFFF); thumb.setColor(0xCC38BDF8);
     }
 
     /** what the key probe found; until it is set only the universal keys are named */
@@ -98,7 +98,7 @@ public class PickerView extends View {
             if (on) { r.set(pad - 4 * d, y, gRight, y + rowH); c.drawRoundRect(r, 3 * d, 3 * d, active ? sel : outline); }
             item.setColor(active ? INK : on || gi < 0 ? ACCENT : 0xCCFFFFFF); item.setFakeBoldText(on);   // All, Favorites and Custom in the accent
             c.drawText(Favorites.groupName(gi), pad, y + rowH / 2 + item.getTextSize() * 0.36f, item);
-            small.setColor(active ? 0xAA1A1208 : 0x66FFFFFF);
+            small.setColor(active ? 0xAA061018 : 0x66FFFFFF);
             String n = String.valueOf(Favorites.groupCount(gi, favs, lib));
             c.drawText(n, gRight - 6 * d - small.measureText(n), y + rowH / 2 + small.getTextSize() * 0.36f, small);
             if (i == Favorites.SPECIAL_ROWS - 1) c.drawLine(pad, y + rowH - d, gRight, y + rowH - d, rule);   // set apart from the brands
@@ -127,17 +127,19 @@ public class PickerView extends View {
                 boolean on = idx == selected, active = on && column == 1;
                 if (on) { r.set(x - 4 * d, y, xr, y + rh); c.drawRoundRect(r, 3 * d, 3 * d, active ? sel : outline); }
                 Recipes.Recipe rc = lib.get(idx);
+                drawCanister(c, x, y + rh / 2f, rc.group, active);
+                float tx0 = x + 15 * d;
                 item.setColor(active ? INK : on ? ACCENT : 0xFFFFFFFF); item.setFakeBoldText(on);
                 // under the name only what tells recipes apart: the brand in All and Favorites, the canonical name under a
                 // translated one — the values are on the chips once it is picked. A row with neither centres its name
                 String original = Recipes.originalName(rc), brand = mixed ? Recipes.groupLabel(rc.group) : null;
                 String detail = brand != null && original != null ? brand + "  ·  " + original : brand != null ? brand : original;
-                c.drawText(Recipes.displayName(rc), x, detail == null ? y + rh / 2 + item.getTextSize() * 0.36f : y + 13 * d, item);
-                small.setColor(active ? 0xAA1A1208 : 0x80FFFFFF);
-                if (detail != null) c.drawText(detail, x, y + 22 * d, small);
+                c.drawText(Recipes.displayName(rc), tx0, detail == null ? y + rh / 2 + item.getTextSize() * 0.36f : y + 13 * d, item);
+                small.setColor(active ? 0xAA061018 : 0x80FFFFFF);
+                if (detail != null) c.drawText(detail, tx0, y + 22 * d, small);
                 // a Picture Effect recipe works only as JPEG: say so; every other recipe needs no tag
-                float tx = rc.isEffect() ? tag(c, Lang.t("tag_jpeg_only"), xr - 4 * d, y, active, active ? 0x331A1208 : 0x55B8741A, active ? INK : 0xCCFFFFFF) : xr;
-                if (!favGroup && favs.contains(idx)) { star.setColor(active ? INK : ACCENT); Legend.star(c, tx - 4 * d - 6 * d, y + 11 * d, 6 * d, star); }
+                float tx = rc.isEffect() ? tag(c, Lang.t("tag_jpeg_only"), xr - 4 * d, y, active, active ? 0x33061018 : 0x55D97706, active ? INK : 0xCCFFFFFF) : xr;
+                if (!favGroup && favs.contains(idx)) { star.setColor(active ? INK : STAR_AMBER); Legend.star(c, tx - 4 * d - 6 * d, y + 11 * d, 6 * d, star); }
             }
             item.setFakeBoldText(false);
             if (scroll) scrollbar(c, w - pad - sbW, listTop, listH, sbW, first, visible, count);
@@ -158,6 +160,19 @@ public class PickerView extends View {
         c.drawText(text, tx + 4 * d, y + 14 * d, head);
         head.setColor(0x99FFFFFF);
         return tx;
+    }
+
+    /** compact 35mm film canister icon beside each recipe on the Film Shelf */
+    private void drawCanister(Canvas c, float left, float cy, int grp, boolean active) {
+        float w = 9 * d, h = 14 * d, top = cy - h / 2f;
+        can.setColor(active ? INK : 0xFFCFD8DC);
+        r.set(left + 2.5f * d, top - 2 * d, left + w - 2.5f * d, top);
+        c.drawRect(r, can);
+        r.set(left, top, left + w, top + h);
+        can.setColor(FilmRoll.stockAccent(grp));
+        c.drawRoundRect(r, 1.5f * d, 1.5f * d, can);
+        can.setColor(active ? 0xCC061018 : 0xCC080B10);
+        c.drawRect(left, top + h * 0.62f, left + w, top + h, can);
     }
 
     /** vertical scrollbar: track + thumb proportional to the visible window */

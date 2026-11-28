@@ -64,9 +64,10 @@ import static com.voxivoid.recipelab.Params.*;
  * {@link Lang}, in the language the app menu picked; this class only applies it and its font ({@link UiFont}).
  */
 public class MainActivity extends Activity implements SurfaceHolder.Callback {
-    private static final int ACCENT = 0xFFF2B85C, INK = 0xFF1A1208, WHITE = 0xFFFFFFFF, DIM = 0x99FFFFFF;
+    private static final int ACCENT = 0xFF38BDF8, INK = 0xFF061018, WHITE = 0xFFFFFFFF, DIM = 0x99FFFFFF;
 
     private View panel;
+    private MlOsdView mlOsd;
     private PickerView picker;
     private HorizontalScrollView chipScroll;
     private boolean swallowMenuUp = false;
@@ -75,9 +76,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private PromptView prompt;
     private int promptSel = 0, promptKind = P_QUALITY; private boolean promptOpen = false;
     /**
-     * the questions the prompt asks: quality change, reset, discard a recipe's edits, a custom recipe's options, delete it
+     * the questions the prompt asks: quality change, reset, discard a recipe's edits, a custom recipe's options, delete it, PP, QR add, film roll end
      */
-    private static final int P_QUALITY = 0, P_RESET = 1, P_DISCARD = 2, P_OPTIONS = 3, P_DELETE = 4, P_PP = 5, P_ADD = 6;
+    private static final int P_QUALITY = 0, P_RESET = 1, P_DISCARD = 2, P_OPTIONS = 3, P_DELETE = 4, P_PP = 5, P_ADD = 6, P_ROLL_END = 7;
     private Runnable afterDiscard;                               // what the discard question goes on to do when answered Discard
     // the name editor, and what its OK does: keep a recipe's edits as a copy and store it, keep the camera's settings, rename
     private KeyboardView keyboard;
@@ -118,8 +119,20 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final Runnable scanNoFrames = new Runnable() { public void run() { scanFallBack(); } };
     private final Runnable scanPollPhoto = new Runnable() { public void run() { scanFindPhoto(); } };
     private int menuLevel = DevTools.LEVEL_APP, menuPage = PAGE_ROWS;   // which menu, and whether it shows rows or a read-only page
-    private int menuSel = 0, settleIdx = DevTools.SETTLE_DEFAULT;   // menu: highlighted row · developer menu: chosen settle delay
+    private int menuTab = DevTools.TAB_FILM, menuSel = 0, settleIdx = DevTools.SETTLE_DEFAULT;
     private int langChoice = Lang.AUTO;                         // the Language row: Lang.AUTO or a language
+    private FilmRoll filmRoll = new FilmRoll();
+    private MlConfig mlConfig = new MlConfig();
+    private boolean s1Held = false;
+    // intervalometer & 3-frame AE bracketing
+    private boolean intvRunning = false, aebRunning = false;
+    private int intvShot = 0, aebStep = 0;
+    private int[] aebEvs;
+    private final Runnable intvFire = new Runnable() { public void run() { intvShoot(); } };
+    private final Runnable intvDoneCapture = new Runnable() { public void run() { cancelCapture(); resumePreview(); intvScheduleNext(); } };
+    private final Runnable aebStage = new Runnable() { public void run() { aebNextFrame(); } };
+    private final Runnable aebFire = new Runnable() { public void run() { aebShootFrame(); } };
+    private final Runnable aebFinish = new Runnable() { public void run() { aebAfterShot(); } };
     // the picture profile (IspProfiles): the staged rows' look goes to the image processor through the root helper
     private boolean ispClear;                                   // a retired profile was saved: the helper must run "off" once
     private IspProfiles.Look ispStored;                         // the look of the recipe last stored: the profile rows' "cur", applied again on every start
@@ -142,7 +155,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean transferSync;                               // the page was opened as Sync recipes: same link, its own words
     private Keys.Caps caps = Keys.Caps.UNKNOWN;                 // the shortcut keys this body reports (KeyProbe)
     private HintBar hints;
-    private SponsorLine sponsor;
     private LinearLayout chips;
     private final TextView[] chipLabel = new TextView[N], chipValue = new TextView[N];
     private final View[] chip = new View[N], chipSep = new View[N];   // chipSep: the line before a chip that starts a group
@@ -199,6 +211,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         wheelGroup = Favorites.wheelGroup(prefs.getString("wheelGroup", null));
         settleIdx = DevTools.clampSettle(prefs.getInt("settle", DevTools.SETTLE_DEFAULT));
         langChoice = Lang.parseChoice(prefs.getString("language", null));
+        mlConfig = MlConfig.decode(prefs.getString("mlConfig", null));
+        loadFilmRoll();
         String savedLook = prefs.getString("ispLook", null);
         ispStored = Params.lookFrom(savedLook);
         if (Params.retiredLook(savedLook)) {                     // updated with it on: forget it, and take it out of the ISP on resume
@@ -208,6 +222,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
         ispModel = KeyProbe.prop("model.name"); ispFw = KeyProbe.firmware();
         panel = findViewById(R.id.panel);
+        mlOsd = (MlOsdView) findViewById(R.id.ml_osd);
         picker = (PickerView) findViewById(R.id.picker);
         chipScroll = (HorizontalScrollView) findViewById(R.id.chipscroll);
         name = (TextView) findViewById(R.id.name);
@@ -219,7 +234,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         count = (TextView) findViewById(R.id.count);
         meta = (TextView) findViewById(R.id.meta);
         hints = (HintBar) findViewById(R.id.hints);
-        sponsor = (SponsorLine) findViewById(R.id.sponsor);
         mini = (TextView) findViewById(R.id.mini);
         toast = (TextView) findViewById(R.id.toast);
         prompt = (PromptView) findViewById(R.id.prompt);
@@ -406,7 +420,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         Lang.use(Lang.resolve(langChoice, l == null ? null : l.getLanguage(), l == null ? null : l.getCountry()));
         Typeface tf = UiFont.of(this, Lang.current());
         UiFont.apply(findViewById(android.R.id.content), tf);
-        picker.setTypeface(tf); prompt.setTypeface(tf); menu.setTypeface(tf); qr.setTypeface(tf); hints.setTypeface(tf); keyboard.setTypeface(tf); sponsor.setTypeface(tf);
+        picker.setTypeface(tf); prompt.setTypeface(tf); menu.setTypeface(tf); qr.setTypeface(tf); hints.setTypeface(tf); keyboard.setTypeface(tf); mlOsd.setTypeface(tf);
     }
 
     @Override
@@ -490,6 +504,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        s1Held = false;
+        stopIntervalometer(false);
+        stopAeb(false);
+        saveFilmRoll();
         stopRun(false);                                          // a run cannot outlive the camera it shoots with
         stopTransfer();                                          // leaving the app stops Transfer to phone: hotspot off, auto power-off back
         closeMenu();
@@ -706,6 +724,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case P_DELETE: prompt.set(CustomRecipes.deleteTitle(r.name), CustomRecipes.deleteBody(library.entry(recipe).file), CustomRecipes.deleteOptions(), promptSel, null); break;
             case P_PP: { String[] q = Params.pictureProfilePrompt(); prompt.set(q[0], q[1], Params.pictureProfileOptions(), promptSel, null); break; }
             case P_ADD: prompt.set(Lang.t("qr_add_title", scanName), scanFound.summary(), CustomRecipes.addOptions(), promptSel, null); break;
+            case P_ROLL_END: prompt.set(Lang.t("ml_roll_end_title"), Lang.t("ml_roll_end_body"),
+                    new String[] { Lang.t("ml_roll_btn_rewind"), Lang.t("ml_roll_btn_off"), Lang.t("button_cancel") }, promptSel, null); break;
             default: {
                 String[] q = Params.qualityPrompt(cur, edit);
                 String[] opts = { Lang.t("button_accept"), Lang.t("button_cancel") };
@@ -720,6 +740,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private int promptOptions() {
         switch (promptKind) {
             case P_OPTIONS: return CustomRecipes.options().length;
+            case P_ROLL_END: return 3;
             default: return 2;
         }
     }
@@ -755,6 +776,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 return;
             case P_DELETE: if (promptSel == 0) deleteCustom(); return;
             case P_PP: if (promptSel == Params.PP_OFF) turnPictureProfileOff(); else showToast(Lang.t("status_pp_kept"), 3000); return;
+            case P_ROLL_END:
+                if (promptSel == 0) { filmRoll.rewind(); saveFilmRoll(); showToast(Lang.t("ml_roll_rewound"), 2500); }
+                else if (promptSel == 1) { filmRoll.setMode(FilmRoll.OFF); saveFilmRoll(); showToast(Lang.t("ml_roll_off_done"), 2500); }
+                return;
             default: if (promptSel == 0) writeAll(true); else showToast(Lang.t("status_not_picked"), 2000);   // cancel: recipe stays previewed only
         }
     }
@@ -828,29 +853,44 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     // ------------------------------------------------------------ app menu (MENU hold), developer menu under it, and the sample run
     private void openMenu(int level) {
-        if (running) return;
+        if (running || intvRunning || aebRunning) return;
         menuOpen = true; menuLevel = level; menuPage = PAGE_ROWS; menuSel = 0; renderMenu();
     }
 
     private void renderMenu() {
         if (menuPage == PAGE_ABOUT) menu.setPage(DevTools.aboutTitle(), DevTools.about(versionName(), KeyProbe.prop("model.name"),
-                KeyProbe.firmware(), KeyProbe.prop("version.platform")), DevTools.aboutFooter(), Keys.hints(Keys.H_PAGE, caps));
+                KeyProbe.firmware(), KeyProbe.prop("version.platform")), Keys.hints(Keys.H_PAGE, caps));
         else if (menuPage == PAGE_TRANSFER && transfer != null) menu.setTransfer(transferSync ? DevTools.syncTitle() : DevTools.transferTitle(),
                 DevTools.transferPage(transfer.state(), transfer.stats(), transfer.rate(), transferSync), Keys.hints(Keys.H_TRANSFER, caps));
-        else {
+        else if (menuLevel == DevTools.LEVEL_APP) {
+            int n = DevTools.tabRows(menuTab);
+            if (menuSel >= n) menuSel = 0;
+            String[] labels = new String[n], details = new String[n], values = new String[n];
+            Typeface[] faces = new Typeface[n];
+            int[] dots = new int[n];
+            for (int i = 0; i < n; i++) {
+                labels[i] = DevTools.tabRowLabel(menuTab, i, intvRunning);
+                details[i] = DevTools.tabRowDetail(menuTab, i, filmRoll, intvRunning);
+                values[i] = DevTools.tabRowValue(menuTab, i, filmRoll, mlConfig, overlay, langChoice, edit);
+                dots[i] = DevTools.tabRowDot(menuTab, i, filmRoll, mlConfig, overlay, cur, edit, intvRunning);
+            }
+            if (menuTab == DevTools.TAB_SYS) faces[DevTools.SYS_LANG] = UiFont.of(this, Lang.choiceScript(langChoice));
+            boolean value = values[menuSel] != null;
+            menu.setTabbed(menuTab, DevTools.tabTitles(), DevTools.tabHeaderIcons(), labels, details, values, faces,
+                    DevTools.tabIcons(menuTab), dots, menuSel, Keys.hints(value ? Keys.H_MENU_TOP_VALUE : Keys.H_MENU_TOP, caps));
+        } else {
             int n = DevTools.rows(menuLevel);
-            boolean app = menuLevel == DevTools.LEVEL_APP, snapshotTaken = !app && snapFile().exists();
+            boolean snapshotTaken = snapFile().exists();
             String[] labels = new String[n], details = new String[n], values = new String[n];
             Typeface[] faces = new Typeface[n];
             for (int i = 0; i < n; i++) {
-                labels[i] = app ? DevTools.appLabel(i) : DevTools.rowLabel(i, snapshotTaken, settleIdx);
-                details[i] = app ? DevTools.appDetail(i) : DevTools.rowDetail(i, snapshotTaken);
-                values[i] = app ? DevTools.appValue(i, overlay, langChoice) : DevTools.rowValue(i, settleIdx);
+                labels[i] = DevTools.rowLabel(i, snapshotTaken, settleIdx);
+                details[i] = DevTools.rowDetail(i, snapshotTaken);
+                values[i] = DevTools.rowValue(i, settleIdx);
             }
-            if (app) faces[DevTools.APP_LANG] = UiFont.of(this, Lang.choiceScript(langChoice));   // 简体中文 in its own font, whatever the menu's
             boolean value = values[menuSel] != null;
-            int legend = app ? (value ? Keys.H_MENU_TOP_VALUE : Keys.H_MENU_TOP) : (value ? Keys.H_MENU_SUB_VALUE : Keys.H_MENU_SUB);
-            menu.set(app ? DevTools.APP_TITLE : DevTools.title(), labels, details, values, faces, DevTools.icons(menuLevel), menuSel, Keys.hints(legend, caps));
+            menu.set(DevTools.title(), labels, details, values, faces, DevTools.icons(menuLevel), menuSel,
+                    Keys.hints(value ? Keys.H_MENU_SUB_VALUE : Keys.H_MENU_SUB, caps));
         }
         menu.setVisibility(View.VISIBLE);
     }
@@ -872,17 +912,35 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** the centre button on a menu row */
     private void pickMenuRow() {
         if (menuLevel == DevTools.LEVEL_APP) {
-            switch (menuSel) {
-                case DevTools.APP_BROWSE: closeMenu(); browse(); break;
-                case DevTools.APP_NEW: closeMenu(); openName(NAME_NEW); break;   // the camera's current settings, kept as a recipe
-                case DevTools.APP_READ_QR: closeMenu(); openScan(); break;
-                case DevTools.APP_TRANSFER: openTransfer(false); break;
-                case DevTools.APP_SYNC: openTransfer(true); break;
-                case DevTools.APP_PANEL: case DevTools.APP_LANG: stepMenuValue(+1); break;
-                case DevTools.APP_RESET: closeMenu(); askReset(); break;
-                case DevTools.APP_REPORT: closeMenu(); saveReport(); break;
-                case DevTools.APP_ABOUT: menuPage = PAGE_ABOUT; renderMenu(); break;
-                case DevTools.APP_DEV: menuLevel = DevTools.LEVEL_DEV; menuSel = 0; renderMenu(); break;
+            if (stepMenuValue(+1)) return;
+            switch (menuTab) {
+                case DevTools.TAB_FILM:
+                    if (menuSel == DevTools.FILM_BROWSE) { closeMenu(); browse(); }
+                    else if (menuSel == DevTools.FILM_NEW) { closeMenu(); openName(NAME_NEW); }
+                    else if (menuSel == DevTools.FILM_REWIND) {
+                        filmRoll.rewind(); saveFilmRoll(); renderMenu(); render();
+                        showToast(Lang.t("ml_roll_rewound"), 2500);
+                    }
+                    break;
+                case DevTools.TAB_SHOOT:
+                    if (menuSel == DevTools.SHOOT_INTV_RUN) {
+                        if (intvRunning) { stopIntervalometer(true); renderMenu(); }
+                        else startIntervalometer();
+                    }
+                    break;
+                case DevTools.TAB_EXPO:
+                    if (menuSel == DevTools.EXPO_RESET) { closeMenu(); askReset(); }
+                    break;
+                case DevTools.TAB_LINK:
+                    if (menuSel == DevTools.LINK_QR) { closeMenu(); openScan(); }
+                    else if (menuSel == DevTools.LINK_TRANSFER) openTransfer(false);
+                    else if (menuSel == DevTools.LINK_SYNC) openTransfer(true);
+                    break;
+                case DevTools.TAB_SYS:
+                    if (menuSel == DevTools.SYS_REPORT) { closeMenu(); saveReport(); }
+                    else if (menuSel == DevTools.SYS_ABOUT) { menuPage = PAGE_ABOUT; renderMenu(); }
+                    else if (menuSel == DevTools.SYS_DEV) { menuLevel = DevTools.LEVEL_DEV; menuSel = 0; renderMenu(); }
+                    break;
             }
             return;
         }
@@ -896,38 +954,92 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
     }
 
-    /** left / right on a row that has a value: change it in place, the menu stays open; false when the row has none */
+    /** steps a menu row value in place; false when the row is an action */
     private boolean stepMenuValue(int dir) {
-        if (menuLevel == DevTools.LEVEL_APP && menuSel == DevTools.APP_PANEL) overlay = DevTools.nextPanel(overlay, dir);
-        else if (menuLevel == DevTools.LEVEL_APP && menuSel == DevTools.APP_LANG) {
-            langChoice = Lang.nextChoice(langChoice, dir);
-            prefs.edit().putString("language", Lang.choiceCode(langChoice)).commit();
-            applyLanguage();                                     // the menu redraws in it straight away, the panel under it too
-        } else if (menuLevel == DevTools.LEVEL_DEV && menuSel == DevTools.ROW_SETTLE) {
+        if (menuLevel == DevTools.LEVEL_APP) {
+            switch (menuTab) {
+                case DevTools.TAB_FILM:
+                    if (menuSel == DevTools.FILM_ROLL) { filmRoll.stepMode(dir); saveFilmRoll(); }
+                    else if (menuSel == DevTools.FILM_LOCK) { filmRoll.toggleLockStock(); saveFilmRoll(); }
+                    else return false;
+                    break;
+                case DevTools.TAB_OVL:
+                    if (menuSel == DevTools.OVL_VF) { mlConfig.stepVf(dir); saveMlConfig(); }
+                    else if (menuSel == DevTools.OVL_PANEL) overlay = DevTools.nextPanel(overlay, dir);
+                    else if (menuSel == DevTools.OVL_CROP) { mlConfig.stepCrop(dir); saveMlConfig(); }
+                    else if (menuSel == DevTools.OVL_MASK) { mlConfig.stepMask(dir); saveMlConfig(); }
+                    else if (menuSel == DevTools.OVL_GRID) { mlConfig.stepGrid(dir); saveMlConfig(); }
+                    else if (menuSel == DevTools.OVL_SAFE) { mlConfig.stepSafe(dir); saveMlConfig(); }
+                    else return false;
+                    break;
+                case DevTools.TAB_SHOOT:
+                    if (menuSel == DevTools.SHOOT_INTV_SEC) { mlConfig.stepIntvSec(dir); saveMlConfig(); }
+                    else if (menuSel == DevTools.SHOOT_INTV_FRAMES) { mlConfig.stepIntvFrames(dir); saveMlConfig(); }
+                    else if (menuSel == DevTools.SHOOT_AEB) { mlConfig.stepAeb(dir); saveMlConfig(); }
+                    else return false;
+                    break;
+                case DevTools.TAB_EXPO:
+                    if (menuSel == DevTools.EXPO_QUAL) {
+                        if (Params.step(edit, R_QUAL, dir, recipeQuality(library.get(recipe)))) qualityChanged();
+                        applyPreview();
+                    } else if (menuSel == DevTools.EXPO_WB) {
+                        Params.step(edit, R_WBMODE, dir, recipeQuality(library.get(recipe)));
+                        applyPreview();
+                    } else if (menuSel == DevTools.EXPO_DRO) {
+                        Params.step(edit, R_DRO, dir, recipeQuality(library.get(recipe)));
+                        applyPreview();
+                    } else return false;
+                    break;
+                case DevTools.TAB_SYS:
+                    if (menuSel == DevTools.SYS_LANG) {
+                        langChoice = Lang.nextChoice(langChoice, dir);
+                        prefs.edit().putString("language", Lang.choiceCode(langChoice)).commit();
+                        applyLanguage();
+                    } else return false;
+                    break;
+                default:
+                    return false;
+            }
+            renderMenu(); render();
+            return true;
+        }
+        if (menuLevel == DevTools.LEVEL_DEV && menuSel == DevTools.ROW_SETTLE) {
             settleIdx = DevTools.nextSettle(settleIdx, dir);
             prefs.edit().putInt("settle", settleIdx).commit();
-        } else return false;
-        renderMenu(); render();
-        return true;
+            renderMenu(); render();
+            return true;
+        }
+        return false;
     }
 
-    /** keys while a menu is up: MENU goes back a level (a page back to its menu, the developer menu back to the app menu), then closes */
+    /** keys while a menu is up: LEFT/RIGHT switch tabs in ML menu; MENU goes back a level, then closes */
     private boolean menuKey(int sc) {
         if (menuPage != PAGE_ROWS) {
             if (isMenu(sc)) swallowMenuUp = true;
             if (isMenu(sc) || sc == K_ENTER) { menuPage = PAGE_ROWS; renderMenu(); }
             return true;
         }
-        int dir = sc == K_UP ? -1 : sc == K_DOWN ? +1 : turn(sc);      // any wheel or dial moves rows, as in the camera's menu
+        if (menuLevel == DevTools.LEVEL_APP) {
+            int dir = sc == K_UP ? -1 : sc == K_DOWN ? +1 : turn(sc);
+            if (dir != 0) { menuSel = DevTools.nextTabRow(menuTab, menuSel, dir); renderMenu(); return true; }
+            switch (sc) {
+                case K_LEFT: menuTab = DevTools.nextTab(menuTab, -1); menuSel = 0; renderMenu(); return true;
+                case K_RIGHT: menuTab = DevTools.nextTab(menuTab, +1); menuSel = 0; renderMenu(); return true;
+                case K_ENTER: pickMenuRow(); return true;
+                case K_DELETE: case K_SK2: stepMenuValue(-1); return true;
+                case K_MENU: case K_SK1: swallowMenuUp = true; closeMenu(); return true;
+            }
+            return true;
+        }
+        int dir = sc == K_UP ? -1 : sc == K_DOWN ? +1 : turn(sc);
         if (dir != 0) { menuSel = DevTools.nextRow(menuLevel, menuSel, dir); renderMenu(); return true; }
         switch (sc) {
-            case K_LEFT: stepMenuValue(-1); return true;                         // only rows with a value take left / right
+            case K_LEFT: stepMenuValue(-1); return true;
             case K_RIGHT: stepMenuValue(+1); return true;
             case K_ENTER: pickMenuRow(); return true;
             case K_MENU: case K_SK1:
                 swallowMenuUp = true;
-                if (menuLevel == DevTools.LEVEL_DEV) { menuLevel = DevTools.LEVEL_APP; menuSel = DevTools.APP_DEV; renderMenu(); }
-                else closeMenu();
+                menuLevel = DevTools.LEVEL_APP; menuTab = DevTools.TAB_SYS; menuSel = DevTools.SYS_DEV; renderMenu();
                 return true;
         }
         return true;
@@ -1294,9 +1406,158 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         catch (RuntimeException t) { log(CardLog.FAIL, "shutter: " + t); throw t; }
     }
 
-    /** the shutter key: a frame with the recipe on screen; a refusal is logged, as it was always swallowed */
+    /** the shutter key: handles roll guard, optional 3-frame AEB, and film counter */
     private void shootKey() {
-        try { shoot(Recipes.displayName(library.get(recipe)) + (dirty() ? " (preview)" : "")); } catch (Throwable t) {}
+        if (filmRoll.finished()) { openPrompt(P_ROLL_END, 0); return; }
+        if (mlConfig.vfStyle == MlConfig.VF_FILM_PEEK) s1Held = false;
+        if (mlConfig.aeb != MlConfig.AEB_OFF) { startAeb(); return; }
+        try {
+            shoot(Recipes.displayName(library.get(recipe)) + (dirty() ? " (preview)" : ""));
+            advanceFilmRoll();
+            render();
+        } catch (Throwable t) { render(); }
+    }
+
+    private void saveMlConfig() {
+        prefs.edit().putString("mlConfig", mlConfig.encode()).commit();
+    }
+
+    private void loadFilmRoll() {
+        String s = prefs.getString("filmRoll", null);
+        if (s == null || s.isEmpty()) {
+            File root = cardRoot();
+            if (root != null) {
+                try { s = readSmall(new File(new File(root, CardLog.DIR), "ROLL.TXT")); } catch (Throwable ignored) {}
+            }
+        }
+        filmRoll = FilmRoll.decode(s);
+    }
+
+    private void saveFilmRoll() {
+        String enc = filmRoll.encode();
+        prefs.edit().putString("filmRoll", enc).commit();
+        File root = cardRoot();
+        if (root == null) return;
+        try {
+            File dir = new File(root, CardLog.DIR);
+            dir.mkdirs();
+            FileOutputStream o = new FileOutputStream(new File(dir, "ROLL.TXT"));
+            try { o.write(enc.getBytes("US-ASCII")); } finally { o.close(); }
+        } catch (Throwable ignored) {}
+    }
+
+    private void advanceFilmRoll() {
+        if (!filmRoll.enabled()) return;
+        boolean done = filmRoll.advance(Favorites.key(recipe, library));
+        saveFilmRoll();
+        if (done) showToast(Lang.t("ml_roll_end_title"), 4000);
+    }
+
+    private void startIntervalometer() {
+        if (camera == null || !previewOk) { showToast(DevTools.noPreview(), 5000); return; }
+        if (filmRoll.finished()) { closeMenu(); openPrompt(P_ROLL_END, 0); return; }
+        closeMenu();
+        intvRunning = true; intvShot = 0;
+        render();
+        showToast(Lang.t("ml_intv_started"), 2000);
+        handler.postDelayed(intvFire, 400);
+    }
+
+    private void intvShoot() {
+        if (!intvRunning) return;
+        if (filmRoll.finished()) { stopIntervalometer(false); openPrompt(P_ROLL_END, 0); return; }
+        try {
+            shoot("intv " + (intvShot + 1) + " " + Recipes.displayName(library.get(recipe)));
+            intvShot++;
+            advanceFilmRoll();
+            render();
+        } catch (Throwable t) {
+            stopIntervalometer(true);
+            return;
+        }
+        handler.postDelayed(intvDoneCapture, 1200);
+    }
+
+    private void intvScheduleNext() {
+        if (!intvRunning) return;
+        int limit = mlConfig.intvFrames();
+        if ((limit > 0 && intvShot >= limit) || filmRoll.finished()) {
+            stopIntervalometer(false);
+            showToast(Lang.t("ml_intv_done", intvShot), 4000);
+            return;
+        }
+        long wait = Math.max(400L, mlConfig.intvSeconds() * 1000L - 1200L);
+        handler.postDelayed(intvFire, wait);
+    }
+
+    private void stopIntervalometer(boolean tell) {
+        if (!intvRunning) return;
+        intvRunning = false;
+        handler.removeCallbacks(intvFire);
+        handler.removeCallbacks(intvDoneCapture);
+        cancelCapture();
+        resumePreview();
+        if (tell) showToast(Lang.t("ml_intv_stopped", intvShot), 3500);
+        render();
+    }
+
+    private void startAeb() {
+        if (camera == null || !previewOk) {
+            try { shoot(Recipes.displayName(library.get(recipe))); advanceFilmRoll(); } catch (Throwable t) {}
+            render();
+            return;
+        }
+        aebEvs = MlConfig.aebOffsets(mlConfig.aeb, edit[R_EV]);
+        aebRunning = true;
+        aebStep = 0;
+        render();
+        aebNextFrame();
+    }
+
+    private void aebNextFrame() {
+        if (!aebRunning || camera == null) { stopAeb(false); return; }
+        try {
+            Camera.Parameters p = camera.getParameters();
+            p.set("exposure-compensation", String.valueOf(aebEvs[aebStep]));
+            camera.setParameters(p);
+        } catch (Throwable ignored) {}
+        handler.postDelayed(aebFire, 350);
+    }
+
+    private void aebShootFrame() {
+        if (!aebRunning) return;
+        try {
+            shoot("aeb " + (aebStep + 1) + "/3 ev=" + aebEvs[aebStep]);
+            advanceFilmRoll();
+            render();
+        } catch (Throwable t) {
+            stopAeb(true);
+            return;
+        }
+        handler.postDelayed(aebFinish, 1000);
+    }
+
+    private void aebAfterShot() {
+        if (!aebRunning) return;
+        cancelCapture();
+        resumePreview();
+        aebStep++;
+        if (aebStep < aebEvs.length && !filmRoll.finished()) handler.post(aebStage);
+        else stopAeb(false);
+    }
+
+    private void stopAeb(boolean cancelled) {
+        if (!aebRunning) return;
+        aebRunning = false;
+        handler.removeCallbacks(aebStage);
+        handler.removeCallbacks(aebFire);
+        handler.removeCallbacks(aebFinish);
+        cancelCapture();
+        resumePreview();
+        previewSent = null;
+        applyPreview();
+        if (cancelled) showToast(Lang.t("ml_aeb_stopped"), 3000);
+        render();
     }
 
     /** the shutter key's release, as the run and the key handler both need it */
@@ -1455,7 +1716,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** the QR screen over everything the panel shows */
     private void showQr() {
-        panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); picker.setVisibility(View.GONE); sponsor.setVisibility(View.GONE);
+        panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); picker.setVisibility(View.GONE);
         qr.setVisibility(View.VISIBLE);
     }
 
@@ -1533,7 +1794,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void keepCover(int sc) {
         log(CardLog.QR, "key " + sc + " while busy: screen " + (qr.isShown() ? "shown" : "hidden")
                 + ", window " + (hasWindowFocus() ? "focused" : "not focused"));
-        panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); picker.setVisibility(View.GONE); sponsor.setVisibility(View.GONE);
+        panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); picker.setVisibility(View.GONE);
         qr.setVisibility(View.VISIBLE);
         qr.bringToFront();
         qr.invalidate();
@@ -2064,14 +2325,24 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (ms > 0) handler.postDelayed(hideToast, ms);
     }
 
+    private static boolean isAscii(String s) {
+        if (s == null) return true;
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) >= 0x80) return false;
+        return true;
+    }
+
     private void render() {
         Recipes.Recipe r = library.get(recipe);
         boolean dirty = dirty();
         String pos = Favorites.wheelPosition(wheelGroup, recipe, favs, library);
+        String now = CardLog.now();
+        String clock = now.length() >= 16 ? now.substring(11, 16) : "";
+        boolean curtain = overlay != OV_BROWSER && mlConfig.filmCurtain(s1Held);
+        mlOsd.setState(overlay, overlay == OV_BROWSER, s1Held, mlConfig, filmRoll, lastMode, r, edit,
+                dirty, edited(), intvRunning, intvShot, aebRunning, clock);
         picker.setVisibility(overlay == OV_BROWSER ? View.VISIBLE : View.GONE);
-        sponsor.setText(DevTools.sponsorLine());                     // the README's ask, small, over the live view
-        sponsor.setVisibility(overlay == OV_FULL ? View.VISIBLE : View.GONE);   // Full only; No keys, Label and Hidden hide it
         if (overlay == OV_BROWSER) { panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); picker.set(recipe, browserCol, browserGroup, favs, library, cardDir != null); return; }
+        if (curtain) { panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); return; }
         if (panelUp(overlay)) {
             panel.setVisibility(View.VISIBLE); mini.setVisibility(View.GONE);
             name.setText(Recipes.displayName(r));
@@ -2103,6 +2374,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 actionBtn[i].setBackgroundResource(on ? R.drawable.chip_sel : R.drawable.chip);
                 actionBtn[i].setTextColor(on ? INK : WHITE);
             }
+            Typeface uiTf = UiFont.of(this, Lang.current());
             for (int i : ORDER) {
                 chip[i].setVisibility(rowVisible(i) ? View.VISIBLE : View.GONE);
                 chipSep[i].setVisibility(Params.separatorBefore(i, edit) ? View.VISIBLE : View.GONE);
@@ -2111,7 +2383,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 chipLabel[i].setText(Params.rowName(i));
                 chipLabel[i].setTextColor(foc ? INK : sel ? ACCENT : DIM);
                 chipValue[i].setTextColor(foc ? INK : ch ? ACCENT : WHITE);
-                chipValue[i].setText(Params.fmt(i, edit[i], edit));
+                String val = Params.fmt(i, edit[i], edit);
+                chipValue[i].setTypeface(isAscii(val) ? Typeface.MONOSPACE : uiTf, Typeface.BOLD);
+                chipValue[i].setText(val);
             }
             if (row == 0) chipScroll.post(new Runnable() { public void run() { chipScroll.smoothScrollTo(0, 0); } });
             else {
@@ -2143,7 +2417,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void moveAction(int dir) { int n = actions().length; if (n > 0) actionSel = (actionSel + n + dir) % n; render(); }
 
     /** Fn, or Browse recipes: the brand list, whose highlight previews other recipes — after asking, when that would drop edits */
-    private void browse() { unlessEditsLost(new Runnable() { public void run() { openBrowser(true); } }); }
+    private void browse() {
+        if (filmRoll.blocksRecipeChange()) { showToast(Lang.t("ml_roll_locked"), 3000); return; }
+        unlessEditsLost(new Runnable() { public void run() { openBrowser(true); } });
+    }
 
     /** MENU: out of the app — after asking, when that would drop edits */
     private void leave() { unlessEditsLost(new Runnable() { public void run() { finish(); } }); }
@@ -2158,6 +2435,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      * when that would drop edits.
      */
     private void nextRecipe(final int dir) {
+        if (filmRoll.blocksRecipeChange()) { showToast(Lang.t("ml_roll_locked"), 3000); return; }
         unlessEditsLost(new Runnable() { public void run() {
             recipe = Favorites.wheel(wheelGroup, recipe, dir, favs, library); showRecipe(); applyPreview(); render();
         } });
@@ -2311,6 +2589,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (isMenu(sc) && menuKeyHold.isDown()) return true;     // still the press that opened the menu: not a second press
         if (isTrash(sc) && trash.isDown()) return true;          // still the press that hid the panel
         if (running) return runKey(sc);
+        if (intvRunning || aebRunning) {
+            if (sc == K_MENU || sc == K_SK1) {
+                swallowMenuUp = true;
+                if (intvRunning) stopIntervalometer(true);
+                if (aebRunning) stopAeb(true);
+            }
+            return true;
+        }
         if (promptOpen) return promptKey(sc);
         if (nameOpen) return nameKey(sc);
         if (qrOpen) return qrKey(sc);
@@ -2337,7 +2623,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             }
             case K_FN: browse(); return true;
             case K_DELETE: case K_SK2: armTrash(sc); return true;       // hides on the release; a hold asks to reset
-            case K_S1: try { camera.autoFocus(null); } catch (Throwable t) { logPreview("autofocus refused: " + t); } return true;
+            case K_S1:
+                if (!s1Held) { s1Held = true; render(); }
+                try { camera.autoFocus(null); } catch (Throwable t) { logPreview("autofocus refused: " + t); }
+                return true;
             case K_S2: shootKey(); return true;
             case K_MENU: case K_SK1:
                 if (focus) { swallowMenuUp = true; setFocus(false); return true; }
@@ -2363,7 +2652,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (sc == K_S1) try { camera.cancelAutoFocus(); } catch (Throwable t) {}
             return true;
         }
-        if (running) return true;                               // the release of whatever key started or stopped the run
+        if (running || intvRunning || aebRunning) return true;  // the release of whatever key started or stopped the run
         if (turn(sc) != 0) return true;
         switch (sc) {
             case K_ENTER: enterUp(); return true;
@@ -2372,7 +2661,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (swallowMenuUp) { swallowMenuUp = false; return true; }
                 if (overlay == OV_BROWSER) { openBrowser(false); return true; }   // a short press on a custom recipe's row
                 leave(); return true;
-            case K_S1: try { camera.cancelAutoFocus(); } catch (Throwable t) {} return true;
+            case K_S1:
+                if (s1Held) { s1Held = false; render(); }
+                try { camera.cancelAutoFocus(); } catch (Throwable t) {}
+                return true;
             case K_S2: cancelCapture(); return true;
             case K_UP: case K_DOWN: case K_LEFT: case K_RIGHT: case K_PLAY: case K_DISP:
             case K_DELETE: case K_SK2: case K_C1: case K_AEL: return true;

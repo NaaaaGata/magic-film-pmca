@@ -8,15 +8,11 @@
         android:layout_width="fill_parent"
         android:layout_height="fill_parent" />
 
-    <!-- the sponsor ask, small, at the top of the live view on the Full and No keys panels -->
-    <com.voxivoid.recipelab.SponsorLine
-        android:id="@+id/sponsor"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|left"
-        android:layout_marginLeft="8dp"
-        android:layout_marginTop="6dp"
-        android:visibility="gone" />
+    <!-- Magic Lantern HUD, cropmarks, SLR finder, and M-Film analog film back -->
+    <com.voxivoid.recipelab.MlOsdView
+        android:id="@+id/ml_osd"
+        android:layout_width="fill_parent"
+        android:layout_height="fill_parent" />
 
     <!-- full overlay: bottom panel -->
     <LinearLayout

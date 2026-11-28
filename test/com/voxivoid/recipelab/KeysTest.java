@@ -161,12 +161,13 @@ class KeysTest {
         assertTrue(top.contains("close"), "MENU closes the app menu");
         assertTrue(sub.contains("back"), "MENU goes back from the developer menu to the app menu");
         assertFalse(sub.contains("close"));
-        assertFalse(top.contains("change"), "no value on the row, nothing for left / right to change");
-        for (int mode : new int[] { Keys.H_MENU_TOP_VALUE, Keys.H_MENU_SUB_VALUE }) {
-            Keys.Hints h = Keys.hints(mode, NONE);
-            int change = Arrays.asList(h.labels).indexOf("change");
-            assertEquals(Keys.I_LEFTRIGHT, h.icons[change], "mode " + mode);
-        }
+        assertFalse(top.contains("change"), "no value on the row");
+        assertTrue(top.contains("tab"), "LEFT/RIGHT switches tabs");
+        Keys.Hints topVal = Keys.hints(Keys.H_MENU_TOP_VALUE, NONE);
+        assertEquals(Keys.I_ENTER, topVal.icons[Arrays.asList(topVal.labels).indexOf("change")], "mode H_MENU_TOP_VALUE");
+        assertEquals(Keys.I_LEFTRIGHT, topVal.icons[Arrays.asList(topVal.labels).indexOf("tab")], "mode H_MENU_TOP_VALUE");
+        Keys.Hints subVal = Keys.hints(Keys.H_MENU_SUB_VALUE, NONE);
+        assertEquals(Keys.I_LEFTRIGHT, subVal.icons[Arrays.asList(subVal.labels).indexOf("change")], "mode H_MENU_SUB_VALUE");
         assertTrue(Arrays.asList(Keys.hints(Keys.H_MENU_TOP_VALUE, NONE).labels).contains("close"));
         assertTrue(Arrays.asList(Keys.hints(Keys.H_MENU_SUB_VALUE, NONE).labels).contains("back"));
         assertEquals(Arrays.asList("back"), Arrays.asList(Keys.hints(Keys.H_PAGE, NONE).labels));

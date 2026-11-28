@@ -57,56 +57,49 @@ class DevToolsTest {
         assertTrue(DevTools.rowDetail(DevTools.ROW_KEYS, false).contains("hold MENU"), "every other key is logged, so the way out has to be said");
     }
 
-    // ---- the app menu
-    @Test void theAppMenuHasTheFunctionsThatHaveNoKeyOnSomeBodies() {
-        assertEquals(DevTools.APP_ROWS, DevTools.rows(DevTools.LEVEL_APP));
-        assertEquals(DevTools.ROWS, DevTools.rows(DevTools.LEVEL_DEV));
-        String[] labels = new String[DevTools.APP_ROWS];
-        for (int r = 0; r < DevTools.APP_ROWS; r++) labels[r] = DevTools.appLabel(r);
-        assertEquals(Arrays.asList("Browse recipes", "New recipe", "Read Recipe QR Code", "Transfer to phone", "Sync recipes", "Panel visibility", "Language", "Reset settings", "Save a bug report", "About", "Developer  >"), Arrays.asList(labels));
-        assertTrue(DevTools.appDetail(DevTools.APP_NEW).contains("current settings"), "the row says what it keeps");
-        assertEquals(DevTools.APP_BROWSE, 0, "the menu opens on Browse, so a body without Fn is one press from the list");
-    }
-
-    @Test void everyMenuRowHasItsOwnIcon() {
-        for (int level : new int[] { DevTools.LEVEL_APP, DevTools.LEVEL_DEV }) {
-            int[] icons = DevTools.icons(level);
-            assertEquals(DevTools.rows(level), icons.length, "one icon per row, level " + level);
-            java.util.Set<Integer> seen = new java.util.HashSet<Integer>();
-            for (int ic : icons) assertTrue(seen.add(ic), "level " + level + " repeats icon " + ic);
+    // ---- the Magic Lantern 6-tab app menu
+    @Test void theAppMenuHasSixTabsWithLabelsDetailsAndUniqueIcons() {
+        assertEquals(6, DevTools.TABS);
+        assertEquals(DevTools.TABS, DevTools.tabTitles().length);
+        assertEquals(DevTools.TABS, DevTools.tabHeaderIcons().length);
+        FilmRoll roll = new FilmRoll();
+        MlConfig ml = new MlConfig();
+        int[] cur = Fixtures.factoryRows();
+        for (int tab = 0; tab < DevTools.TABS; tab++) {
+            int rows = DevTools.tabRows(tab);
+            assertTrue(rows >= 3, "tab " + tab);
+            int[] icons = DevTools.tabIcons(tab);
+            assertEquals(rows, icons.length, "one icon per row, tab " + tab);
+            Set<Integer> seen = new HashSet<Integer>();
+            for (int ic : icons) assertTrue(seen.add(ic), "tab " + tab + " repeats icon " + ic);
+            for (int r = 0; r < rows; r++) {
+                assertFalse(DevTools.tabRowLabel(tab, r, false).isEmpty(), "tab " + tab + " row " + r);
+                assertFalse(DevTools.tabRowDetail(tab, r, roll, false).isEmpty(), "tab " + tab + " row " + r);
+            }
         }
-        assertEquals(DevTools.IC_NEW, DevTools.icons(DevTools.LEVEL_APP)[DevTools.APP_NEW]);
-        assertEquals(DevTools.IC_LANGUAGE, DevTools.icons(DevTools.LEVEL_APP)[DevTools.APP_LANG]);
-        assertEquals(DevTools.IC_TRANSFER, DevTools.icons(DevTools.LEVEL_APP)[DevTools.APP_TRANSFER]);
-        assertEquals(DevTools.IC_SYNC, DevTools.icons(DevTools.LEVEL_APP)[DevTools.APP_SYNC]);
-        assertEquals(DevTools.IC_QR, DevTools.icons(DevTools.LEVEL_APP)[DevTools.APP_READ_QR]);
-        assertEquals("Read Recipe QR Code", DevTools.appLabel(DevTools.APP_READ_QR));
-        assertEquals(DevTools.APP_NEW + 1, DevTools.APP_READ_QR, "beside New recipe: the other way a recipe comes in");
+        assertEquals(DevTools.FILM_BROWSE, 0, "the menu opens on Browse");
+        assertEquals(DevTools.IC_QR, DevTools.tabIcons(DevTools.TAB_LINK)[DevTools.LINK_QR]);
+        assertEquals(DevTools.IC_TRANSFER, DevTools.tabIcons(DevTools.TAB_LINK)[DevTools.LINK_TRANSFER]);
+        assertEquals(DevTools.IC_SYNC, DevTools.tabIcons(DevTools.TAB_LINK)[DevTools.LINK_SYNC]);
+        assertEquals("Full", DevTools.tabRowValue(DevTools.TAB_OVL, DevTools.OVL_PANEL, roll, ml, Params.OV_FULL, Lang.AUTO, cur));
+        assertEquals("No keys", DevTools.tabRowValue(DevTools.TAB_OVL, DevTools.OVL_PANEL, roll, ml, Params.OV_QUIET, Lang.AUTO, cur));
+        assertEquals("Label", DevTools.tabRowValue(DevTools.TAB_OVL, DevTools.OVL_PANEL, roll, ml, Params.OV_PILL, Lang.AUTO, cur));
+        assertEquals("Hidden", DevTools.tabRowValue(DevTools.TAB_OVL, DevTools.OVL_PANEL, roll, ml, Params.OV_HIDDEN, Lang.AUTO, cur));
+        assertEquals("Auto", DevTools.tabRowValue(DevTools.TAB_SYS, DevTools.SYS_LANG, roll, ml, Params.OV_FULL, Lang.AUTO, cur));
+        assertEquals("日本語", DevTools.tabRowValue(DevTools.TAB_SYS, DevTools.SYS_LANG, roll, ml, Params.OV_FULL, Lang.JA, cur));
     }
 
-    @Test void everyAppRowHasADetailLine() {
-        for (int r = 0; r < DevTools.APP_ROWS; r++) assertFalse(DevTools.appDetail(r).isEmpty(), "row " + r);
-    }
-
-    @Test void onlyThePanelAndLanguageRowsHaveAValue() {
-        assertEquals("Full", DevTools.appValue(DevTools.APP_PANEL, Params.OV_FULL, Lang.AUTO));
-        assertEquals("No keys", DevTools.appValue(DevTools.APP_PANEL, Params.OV_QUIET, Lang.AUTO));
-        assertEquals("Label", DevTools.appValue(DevTools.APP_PANEL, Params.OV_PILL, Lang.AUTO));
-        assertEquals("Hidden", DevTools.appValue(DevTools.APP_PANEL, Params.OV_HIDDEN, Lang.AUTO));
-        for (int r = 0; r < DevTools.APP_ROWS; r++)
-            if (r != DevTools.APP_PANEL && r != DevTools.APP_LANG) assertNull(DevTools.appValue(r, Params.OV_FULL, Lang.AUTO), "row " + r);
-        assertFalse(DevTools.appDetail(DevTools.APP_PANEL).contains("left / right"), "the drawn arrows say how to change it");
-        assertFalse(DevTools.appDetail(DevTools.APP_LANG).contains("left / right"));
-    }
-
-    @Test void theLanguageRowNamesEachLanguageInItsOwnScript() {
-        assertEquals("Auto", DevTools.appValue(DevTools.APP_LANG, Params.OV_FULL, Lang.AUTO));
-        assertEquals("English", DevTools.appValue(DevTools.APP_LANG, Params.OV_FULL, Lang.EN));
-        assertEquals("简体中文", DevTools.appValue(DevTools.APP_LANG, Params.OV_FULL, Lang.ZH_HANS));
-        assertEquals("繁體中文", DevTools.appValue(DevTools.APP_LANG, Params.OV_FULL, Lang.ZH_HANT));
-        assertEquals("日本語", DevTools.appValue(DevTools.APP_LANG, Params.OV_FULL, Lang.JA));
-        assertEquals("한국어", DevTools.appValue(DevTools.APP_LANG, Params.OV_FULL, Lang.KO));
-        assertEquals("Tiếng Việt", DevTools.appValue(DevTools.APP_LANG, Params.OV_FULL, Lang.VI));
+    @Test void tabsAndTabRowsWrapInBothDirections() {
+        int t = DevTools.TAB_FILM;
+        for (int i = 0; i < DevTools.TABS; i++) t = DevTools.nextTab(t, +1);
+        assertEquals(DevTools.TAB_FILM, t);
+        assertEquals(DevTools.TAB_SYS, DevTools.nextTab(DevTools.TAB_FILM, -1));
+        for (int tab = 0; tab < DevTools.TABS; tab++) {
+            int r = 0, n = DevTools.tabRows(tab);
+            for (int i = 0; i < n; i++) r = DevTools.nextTabRow(tab, r, +1);
+            assertEquals(0, r);
+            assertEquals(n - 1, DevTools.nextTabRow(tab, 0, -1));
+        }
     }
 
     @Test void leftRightWalkThePanelStatesAndWrap() {
@@ -127,17 +120,17 @@ class DevToolsTest {
 
     // ---- Transfer to phone
     @Test void theTransferRowSaysWhatGoesWhere() {
-        assertEquals("Transfer to phone", DevTools.appLabel(DevTools.APP_TRANSFER));
-        assertEquals("Send RAWs and JPEGs to Recipe Lab Studio over Wi-Fi", DevTools.appDetail(DevTools.APP_TRANSFER));
-        assertNull(DevTools.appValue(DevTools.APP_TRANSFER, Params.OV_FULL, Lang.AUTO), "a row that opens a page, not a value");
+        assertEquals("Transfer to phone", DevTools.tabRowLabel(DevTools.TAB_LINK, DevTools.LINK_TRANSFER, false));
+        assertEquals("Send RAWs and JPEGs to Recipe Lab Studio over Wi-Fi", DevTools.tabRowDetail(DevTools.TAB_LINK, DevTools.LINK_TRANSFER, new FilmRoll(), false));
+        assertNull(DevTools.tabRowValue(DevTools.TAB_LINK, DevTools.LINK_TRANSFER, new FilmRoll(), new MlConfig(), Params.OV_FULL, Lang.AUTO, null));
         assertEquals("TRANSFER TO PHONE", DevTools.transferTitle());
     }
 
     @Test void theSyncRowSitsUnderTransferAndOpensTheSamePageInItsOwnWords() {
-        assertEquals(DevTools.APP_TRANSFER + 1, DevTools.APP_SYNC);
-        assertEquals("Sync recipes", DevTools.appLabel(DevTools.APP_SYNC));
-        assertEquals("Exchange custom recipes with Recipe Lab Studio over Wi-Fi", DevTools.appDetail(DevTools.APP_SYNC));
-        assertNull(DevTools.appValue(DevTools.APP_SYNC, Params.OV_FULL, Lang.AUTO), "a row that opens a page, not a value");
+        assertEquals(DevTools.LINK_TRANSFER + 1, DevTools.LINK_SYNC);
+        assertEquals("Sync recipes", DevTools.tabRowLabel(DevTools.TAB_LINK, DevTools.LINK_SYNC, false));
+        assertEquals("Exchange custom recipes with Recipe Lab Studio over Wi-Fi", DevTools.tabRowDetail(DevTools.TAB_LINK, DevTools.LINK_SYNC, new FilmRoll(), false));
+        assertNull(DevTools.tabRowValue(DevTools.TAB_LINK, DevTools.LINK_SYNC, new FilmRoll(), new MlConfig(), Params.OV_FULL, Lang.AUTO, null));
         assertEquals("SYNC RECIPES", DevTools.syncTitle());
         TransferState s = started();
         assertTrue(DevTools.transferPage(s, new Stats(), 0, true).instruction.contains("Import → Sync recipes"));
@@ -236,28 +229,25 @@ class DevToolsTest {
 
     @Test void oneTurnOfTheAppMenuVisitsEveryRowAndWraps() {
         Set<Integer> visited = new HashSet<Integer>();
-        int r = DevTools.APP_BROWSE;
-        for (int i = 0; i < DevTools.APP_ROWS; i++) { visited.add(r); r = DevTools.nextRow(DevTools.LEVEL_APP, r, +1); }
-        assertEquals(DevTools.APP_ROWS, visited.size());
-        assertEquals(DevTools.APP_BROWSE, r);
-        assertEquals(DevTools.APP_DEV, DevTools.nextRow(DevTools.LEVEL_APP, DevTools.APP_BROWSE, -1));
+        int r = DevTools.FILM_BROWSE;
+        for (int i = 0; i < DevTools.tabRows(DevTools.TAB_FILM); i++) { visited.add(r); r = DevTools.nextTabRow(DevTools.TAB_FILM, r, +1); }
+        assertEquals(DevTools.tabRows(DevTools.TAB_FILM), visited.size());
+        assertEquals(DevTools.FILM_BROWSE, r);
+        assertEquals(DevTools.FILM_REWIND, DevTools.nextTabRow(DevTools.TAB_FILM, DevTools.FILM_BROWSE, -1));
     }
 
     // ---- About
-    @Test void aboutShowsVersionCameraFirmwarePlatformAndSource() {
+    @Test void aboutShowsVersionCameraFirmwarePlatformSourceAndAttributionWithoutSponsorAsk() {
         String[][] a = DevTools.about("9.8.7", null, "3.21", "");
-        assertEquals(5, a.length, "the facts; the sponsor ask is the footer");
+        assertEquals(6, a.length);
         assertEquals("version", a[0][0]); assertEquals("9.8.7", a[0][1]);
         assertEquals("camera", a[1][0]); assertEquals("unknown", a[1][1], "no model from the camera");
         assertEquals("firmware", a[2][0]); assertEquals("3.21", a[2][1]);
         assertEquals("platform", a[3][0]); assertEquals("unknown", a[3][1], "an empty platform string");
         assertEquals("source", a[4][0]);
+        assertEquals("attribution", a[5][0]);
+        assertTrue(a[5][1].contains("Recipe Lab"));
         assertEquals("unknown", DevTools.about(null, null, null, null)[2][1], "no firmware from the camera");
-        String[] f = DevTools.aboutFooter();
-        assertEquals("Love this app? Leave a tip!", f[0], "the README's ask");
-        assertEquals("ko-fi.com/voxivoid", f[1], "Ko-fi first: no GitHub account needed");
-        assertEquals("github.com/sponsors/voxivoid", f[2]);
-        assertEquals("Love this app? Leave a tip!  ko-fi.com/voxivoid", DevTools.sponsorLine(), "the live view's line");
         assertEquals("ILCE-6000", DevTools.about(null, "ILCE-6000", null, "2.4")[1][1]);
     }
 

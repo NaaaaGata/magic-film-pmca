@@ -19,7 +19,7 @@ import java.util.List;
  * what to do (or what is going on) below it. Everything is drawn: the camera font has no symbols.
  */
 public class QrView extends View {
-    private static final int ACCENT = 0xFFF2B85C;
+    private static final int ACCENT = 0xFF38BDF8;
     private static final int SHARE = 1, SCAN = 2, COVER = 3, CARD = 4;
     private static final long SPIN_MS = 900, FRAME_MS = 40;
 
@@ -161,7 +161,7 @@ public class QrView extends View {
             boolean on = i == selected;
             r.set(x, y, x + rw, y + rh);
             if (on) c.drawRoundRect(r, rh / 2, rh / 2, pill);
-            option.setColor(on ? 0xFF1A1208 : 0xFFFFFFFF);
+            option.setColor(on ? 0xFF061018 : 0xFFFFFFFF);
             float base = y + rh / 2 - (option.ascent() + option.descent()) / 2;
             c.drawText(rows[i], x + 14 * d, base, option);
             if (i == 0 && shapeValue != null) {                  // ◂ 4:5 ▸, drawn: the camera font has no arrows
@@ -176,7 +176,7 @@ public class QrView extends View {
 
     private void arrow(Canvas c, float cx, float cy, float a, int dir, boolean on) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(on ? 0xFF1A1208 : 0x99FFFFFF);
+        p.setColor(on ? 0xFF061018 : 0x99FFFFFF);
         android.graphics.Path t = new android.graphics.Path();
         t.moveTo(cx + dir * a, cy); t.lineTo(cx - dir * a, cy - a); t.lineTo(cx - dir * a, cy + a); t.close();
         c.drawPath(t, p);

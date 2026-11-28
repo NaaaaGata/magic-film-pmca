@@ -6,7 +6,7 @@
 #   RELEASE=1 ./build.sh    -> RecipeLab.apk at X.Y.Z (tag must match the manifest)
 #
 # Toolchain (override via environment):
-#   JAVA_HOME  ANDROID_SDK  ANDROID_NDK  BUILD_TOOLS  PLATFORM_JAR
+#   JAVA_HOME  ANDROID_SDK  ANDROID_NDK (or PREBUILT_LIBS)  BUILD_TOOLS  PLATFORM_JAR
 # Signing: set ANDROID_KEYSTORE_B64 + ANDROID_KEYSTORE_PASSWORD + ANDROID_KEY_ALIAS +
 # ANDROID_KEY_PASSWORD to sign with the real key; otherwise a throwaway key is generated
 # (the camera accepts any self-signed v1 key, but an APK signed with a different key cannot
@@ -17,7 +17,6 @@ ROOT="$PWD"
 
 # ---- toolchain locations ----
 : "${ANDROID_SDK:=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}}"
-: "${ANDROID_NDK:?set ANDROID_NDK to an android-ndk-r16b installation}"
 : "${BUILD_TOOLS:=30.0.3}"
 : "${PLATFORM_JAR:=$ANDROID_SDK/platforms/android-28/android.jar}"
 BT="$ANDROID_SDK/build-tools/$BUILD_TOOLS"
@@ -27,37 +26,50 @@ if [ -n "${JAVA_HOME:-}" ]; then JAVA="$JAVA_HOME/bin"; else JAVA="$(dirname "$(
 export PATH="$JAVA:$PATH"
 AJ="$PLATFORM_JAR"
 
-for f in "$AJ" "$BT/aapt" "$BT/zipalign" "$BT/apksigner" "$BT/lib/d8.jar" "$ANDROID_NDK/ndk-build"; do
-  [ -e "$f" ] || { echo "missing: $f" >&2; exit 1; }
-done
+if [ -n "${PREBUILT_LIBS:-}" ] && [ -z "${ANDROID_NDK:-}" ]; then
+  for f in "$AJ" "$BT/aapt" "$BT/zipalign" "$BT/apksigner" "$BT/lib/d8.jar" \
+           "$PREBUILT_LIBS/librecipelab.so" "$PREBUILT_LIBS/librlisp.so"; do
+    [ -e "$f" ] || { echo "missing: $f" >&2; exit 1; }
+  done
+else
+  : "${ANDROID_NDK:?set ANDROID_NDK to an android-ndk-r16b installation (or PREBUILT_LIBS)}"
+  for f in "$AJ" "$BT/aapt" "$BT/zipalign" "$BT/apksigner" "$BT/lib/d8.jar" "$ANDROID_NDK/ndk-build"; do
+    [ -e "$f" ] || { echo "missing: $f" >&2; exit 1; }
+  done
+fi
 
 # The platform's errno.h shim is for the libc-less updater build; it shadows the NDK's <errno.h>.
 # Park it for the duration of the build — and always put it back, even if the build dies, or the
 # submodule is left permanently dirty.
 restore_errno() { [ -e jni/platform/errno.h.updater_only ] && mv -f jni/platform/errno.h.updater_only jni/platform/errno.h || true; }
 trap restore_errno EXIT
-[ -e jni/platform/errno.h ] && mv -f jni/platform/errno.h jni/platform/errno.h.updater_only
 
 # ---- version (single source of truth: AndroidManifest.xml, never mutated by a build) ----
 # shellcheck source=tools/version.sh
 . tools/version.sh
 echo "building $VERSION_NAME (versionCode $VERSION_CODE)"
 
-echo "[0/7] ndk-build (armeabi, android-14 headers, runs on Android 2.3.7)"
-"$ANDROID_NDK/ndk-build" NDK_PROJECT_PATH="$ROOT" APP_BUILD_SCRIPT="$ROOT/jni/Android.mk" \
-  NDK_APPLICATION_MK="$ROOT/jni/Application.mk" NDK_LIBS_OUT="$ROOT/out/libs" \
-  NDK_OUT="$ROOT/out/obj" -j"$(nproc 2>/dev/null || echo 4)"
-
 rm -rf out/gen out/classes out/dex out/apklib
 mkdir -p out/gen out/classes out/dex out/apklib/lib/armeabi
-cp -f out/libs/armeabi/librecipelab.so out/apklib/lib/armeabi/
 
-# The picture-profile root helper: a freestanding static executable (no libc, no linker), shipped as a "lib" so the
-# installer unpacks it executable. It runs as root outside Android's root, where bionic is not at hand.
-echo "      rlisp (picture-profile root helper)"
-NDK_GCC="$(ls "$ANDROID_NDK"/toolchains/arm-linux-androideabi-4.9/prebuilt/*/bin/arm-linux-androideabi-gcc | head -n 1)"
-"$NDK_GCC" -std=gnu11 -march=armv7-a -marm -O2 -Wall -Werror -nostdlib -static -ffreestanding -fno-builtin -fno-pic \
-  -fno-stack-protector -Wl,-Ttext-segment=0x10000 -Wl,-e,_start -s -o out/apklib/lib/armeabi/librlisp.so jni/rlisp/rlisp.c
+if [ -n "${PREBUILT_LIBS:-}" ] && [ -z "${ANDROID_NDK:-}" ]; then
+  echo "[0/7] using prebuilt native libs from $PREBUILT_LIBS"
+  cp -f "$PREBUILT_LIBS/librecipelab.so" "$PREBUILT_LIBS/librlisp.so" out/apklib/lib/armeabi/
+else
+  [ -e jni/platform/errno.h ] && mv -f jni/platform/errno.h jni/platform/errno.h.updater_only
+  echo "[0/7] ndk-build (armeabi, android-14 headers, runs on Android 2.3.7)"
+  "$ANDROID_NDK/ndk-build" NDK_PROJECT_PATH="$ROOT" APP_BUILD_SCRIPT="$ROOT/jni/Android.mk" \
+    NDK_APPLICATION_MK="$ROOT/jni/Application.mk" NDK_LIBS_OUT="$ROOT/out/libs" \
+    NDK_OUT="$ROOT/out/obj" -j"$(nproc 2>/dev/null || echo 4)"
+  cp -f out/libs/armeabi/librecipelab.so out/apklib/lib/armeabi/
+
+  # The picture-profile root helper: a freestanding static executable (no libc, no linker), shipped as a "lib" so the
+  # installer unpacks it executable. It runs as root outside Android's root, where bionic is not at hand.
+  echo "      rlisp (picture-profile root helper)"
+  NDK_GCC="$(ls "$ANDROID_NDK"/toolchains/arm-linux-androideabi-4.9/prebuilt/*/bin/arm-linux-androideabi-gcc | head -n 1)"
+  "$NDK_GCC" -std=gnu11 -march=armv7-a -marm -O2 -Wall -Werror -nostdlib -static -ffreestanding -fno-builtin -fno-pic \
+    -fno-stack-protector -Wl,-Ttext-segment=0x10000 -Wl,-e,_start -s -o out/apklib/lib/armeabi/librlisp.so jni/rlisp/rlisp.c
+fi
 
 # Version injection: aapt reads this copy, the checked-in manifest stays untouched.
 MANIFEST=out/AndroidManifest.xml

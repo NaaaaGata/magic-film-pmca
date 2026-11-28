@@ -4,6 +4,7 @@ cd /d %~dp0
 REM ---- toolchain locations (override via environment) ----
 if "%JAVA_HOME%"=="" set JAVA_HOME=C:\Users\%USERNAME%\.jdks\temurin-17.0.5
 if "%ANDROID_SDK%"=="" set ANDROID_SDK=%LOCALAPPDATA%\Android\Sdk
+set USER_NDK=%ANDROID_NDK%
 if "%ANDROID_NDK%"=="" set ANDROID_NDK=C:\Users\%USERNAME%\pmca\ndk\android-ndk-r16b
 if "%BUILD_TOOLS%"=="" set BUILD_TOOLS=30.0.3
 if "%PLATFORM_JAR%"=="" set PLATFORM_JAR=%ANDROID_SDK%\platforms\android-28\android.jar
@@ -11,19 +12,27 @@ set JAVA=%JAVA_HOME%\bin
 set BT=%ANDROID_SDK%\build-tools\%BUILD_TOOLS%
 set AJ=%PLATFORM_JAR%
 
+rmdir /s /q out\gen out\classes out\dex out\apklib 2>nul
+mkdir out\gen out\classes out\dex out\apklib\lib\armeabi
+
+if defined PREBUILT_LIBS if "%USER_NDK%"=="" (
+    echo [0/7] using prebuilt native libs from %PREBUILT_LIBS%
+    copy /Y "%PREBUILT_LIBS%\librecipelab.so" out\apklib\lib\armeabi\ >nul || exit /b 1
+    copy /Y "%PREBUILT_LIBS%\librlisp.so" out\apklib\lib\armeabi\ >nul || exit /b 1
+    goto :native_done
+)
+
 REM The platform's errno.h shim is for the libc-less updater build; it shadows the NDK's <errno.h>. Park it.
 if exist jni\platform\errno.h ren jni\platform\errno.h errno.h.updater_only
 
 echo [0/7] ndk-build (armeabi, android-14 headers, runs on Android 2.3.7)
 call "%ANDROID_NDK%\ndk-build.cmd" NDK_PROJECT_PATH="%~dp0." APP_BUILD_SCRIPT="%~dp0jni\Android.mk" NDK_APPLICATION_MK="%~dp0jni\Application.mk" NDK_LIBS_OUT="%~dp0out\libs" NDK_OUT="%~dp0out\obj" -j4 || exit /b 1
-
-rmdir /s /q out\gen out\classes out\dex out\apklib 2>nul
-mkdir out\gen out\classes out\dex out\apklib\lib\armeabi
 copy /Y out\libs\armeabi\librecipelab.so out\apklib\lib\armeabi\ >nul
 REM The picture-profile root helper: a freestanding static executable (no libc, no linker), shipped as a "lib" so the
 REM installer unpacks it executable. It runs as root outside Android's root, where bionic is not at hand.
 echo       rlisp (picture-profile root helper)
 "%ANDROID_NDK%\toolchains\arm-linux-androideabi-4.9\prebuilt\windows-x86_64\bin\arm-linux-androideabi-gcc.exe" -std=gnu11 -march=armv7-a -marm -O2 -Wall -Werror -nostdlib -static -ffreestanding -fno-builtin -fno-pic -fno-stack-protector -Wl,-Ttext-segment=0x10000 -Wl,-e,_start -s -o out\apklib\lib\armeabi\librlisp.so jni\rlisp\rlisp.c || exit /b 1
+:native_done
 
 echo [1/7] aapt R.java
 "%BT%\aapt.exe" package -f -m -J out\gen -M AndroidManifest.xml -S res -A assets -I "%AJ%" || exit /b 1

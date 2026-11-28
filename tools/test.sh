@@ -53,6 +53,8 @@ UNITS=(
   $(find src/com/google/zxing -name '*.java')
   src/com/voxivoid/recipelab/Library.java
   src/com/voxivoid/recipelab/NameEntry.java
+  src/com/voxivoid/recipelab/FilmRoll.java
+  src/com/voxivoid/recipelab/MlConfig.java
   src/com/voxivoid/recipelab/DevTools.java
   src/com/voxivoid/recipelab/IspProfiles.java
   src/com/voxivoid/recipelab/IspBodies.java

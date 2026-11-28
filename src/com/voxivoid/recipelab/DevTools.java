@@ -5,111 +5,310 @@ import com.voxivoid.recipelab.transfer.Stats;
 import com.voxivoid.recipelab.transfer.TransferState;
 
 /**
- * The app menu (MENU hold) and the developer menu under it, and the sample run it can start: the rows each menu
- * has, the About, Transfer to phone and key-logger pages, the settle delay the run waits between applying a recipe and firing the
- * shutter, the progress lines it shows, and the manifest it writes so the frames can be matched to recipes afterwards.
+ * The Magic Lantern 6-tab firmware menu (MENU hold), the developer submenu under it,
+ * and the sample run it can start.
  *
- * The run itself is a timed loop in MainActivity (stage a recipe → wait → shutter → wait → next); everything it
- * decides without the camera is here. No android.* import may appear in this class (tools/test.sh).
+ * No android.* import may appear in this class (tools/test.sh).
  */
 final class DevTools {
     private DevTools() {}
 
     /** the app menu's title: the app's name, which no language translates */
-    static final String APP_TITLE = "RECIPE LAB";
+    static final String APP_TITLE = "MAGIC RECIPE LAB";
     static String title() { return Lang.t("dev_title"); }
     static String aboutTitle() { return Lang.t("about_title"); }
 
-    /** the two menu levels: the app menu a MENU hold opens, and the developer menu under it */
+    /** the two menu levels: the Magic Lantern tabbed menu and the developer submenu under it */
     static final int LEVEL_APP = 0, LEVEL_DEV = 1;
 
-    /** app menu rows, in display order */
-    static final int APP_BROWSE = 0, APP_NEW = 1, APP_READ_QR = 2, APP_TRANSFER = 3, APP_SYNC = 4, APP_PANEL = 5, APP_LANG = 6,
-            APP_RESET = 7, APP_REPORT = 8, APP_ABOUT = 9, APP_DEV = 10, APP_ROWS = 11;
+    /** Magic Lantern top-level module tabs */
+    static final int TAB_FILM = 0, TAB_OVL = 1, TAB_SHOOT = 2, TAB_EXPO = 3, TAB_LINK = 4, TAB_SYS = 5, TABS = 6;
+
+    /** status LED dot states on menu rows */
+    static final int DOT_NONE = 0, DOT_OFF = 1, DOT_ON = 2, DOT_WARN = 3;
+
+    /** TAB_FILM rows */
+    static final int FILM_BROWSE = 0, FILM_NEW = 1, FILM_ROLL = 2, FILM_LOCK = 3, FILM_REWIND = 4, FILM_ROWS = 5;
+    /** TAB_OVL rows */
+    static final int OVL_VF = 0, OVL_PANEL = 1, OVL_CROP = 2, OVL_MASK = 3, OVL_GRID = 4, OVL_SAFE = 5, OVL_ROWS = 6;
+    /** TAB_SHOOT rows */
+    static final int SHOOT_INTV_RUN = 0, SHOOT_INTV_SEC = 1, SHOOT_INTV_FRAMES = 2, SHOOT_AEB = 3, SHOOT_ROWS = 4;
+    /** TAB_EXPO rows */
+    static final int EXPO_QUAL = 0, EXPO_WB = 1, EXPO_DRO = 2, EXPO_RESET = 3, EXPO_ROWS = 4;
+    /** TAB_LINK rows */
+    static final int LINK_QR = 0, LINK_TRANSFER = 1, LINK_SYNC = 2, LINK_ROWS = 3;
+    /** TAB_SYS rows */
+    static final int SYS_LANG = 0, SYS_REPORT = 1, SYS_ABOUT = 2, SYS_DEV = 3, SYS_ROWS = 4;
 
     /** the icons the menus draw beside their rows (MenuView draws them: the camera font has no symbol glyphs) */
     static final int IC_BROWSE = 0, IC_NEW = 1, IC_PANEL = 2, IC_LANGUAGE = 3, IC_RESET = 4, IC_ABOUT = 5, IC_DEV = 6,
-            IC_SNAPSHOT = 7, IC_LOCK = 8, IC_SAMPLES = 9, IC_CLOCK = 10, IC_KEYS = 11, IC_REPORT = 12, IC_TRANSFER = 13, IC_SYNC = 14, IC_QR = 15;
-    private static final int[] APP_ICONS = { IC_BROWSE, IC_NEW, IC_QR, IC_TRANSFER, IC_SYNC, IC_PANEL, IC_LANGUAGE, IC_RESET, IC_REPORT, IC_ABOUT, IC_DEV };
-    private static final int[] DEV_ICONS = { IC_SNAPSHOT, IC_LOCK, IC_SAMPLES, IC_CLOCK, IC_KEYS };
+            IC_SNAPSHOT = 7, IC_LOCK = 8, IC_SAMPLES = 9, IC_CLOCK = 10, IC_KEYS = 11, IC_REPORT = 12, IC_TRANSFER = 13,
+            IC_SYNC = 14, IC_QR = 15, IC_REEL = 16, IC_FINDER = 17, IC_CROP = 18, IC_MASK = 19, IC_GRID = 20,
+            IC_SAFE = 21, IC_INTV = 22, IC_BRACKET = 23, IC_QUALITY = 24, IC_WB = 25, IC_DRO = 26;
 
-    /** the icon of each row of a level, in row order */
-    static int[] icons(int level) { return (level == LEVEL_APP ? APP_ICONS : DEV_ICONS).clone(); }
+    private static final int[] TAB_ICONS = { IC_REEL, IC_FINDER, IC_INTV, IC_QUALITY, IC_TRANSFER, IC_DEV };
+    private static final int[] FILM_ICONS = { IC_BROWSE, IC_NEW, IC_REEL, IC_LOCK, IC_RESET };
+    private static final int[] OVL_ICONS = { IC_FINDER, IC_PANEL, IC_CROP, IC_MASK, IC_GRID, IC_SAFE };
+    private static final int[] SHOOT_ICONS = { IC_INTV, IC_CLOCK, IC_SAMPLES, IC_BRACKET };
+    private static final int[] EXPO_ICONS = { IC_QUALITY, IC_WB, IC_DRO, IC_RESET };
+    private static final int[] LINK_ICONS = { IC_QR, IC_TRANSFER, IC_SYNC };
+    private static final int[] SYS_ICONS = { IC_LANGUAGE, IC_REPORT, IC_ABOUT, IC_DEV };
+    private static final int[] DEV_ICONS = { IC_SNAPSHOT, IC_LOCK, IC_SAMPLES, IC_CLOCK, IC_KEYS };
 
     /** developer menu rows, in display order */
     static final int ROW_SNAPSHOT = 0, ROW_LOCKS = 1, ROW_SAMPLES = 2, ROW_SETTLE = 3, ROW_KEYS = 4, ROWS = 5;
 
-    /**
-     * Settle delays to pick from, in ms: how long the preview pipeline gets after a recipe is applied before the
-     * shutter fires. The right one is a property of the camera, not of this table — a frame that still carries the
-     * previous look means the delay is too short, which is why the row exists instead of a constant.
-     */
     static final int[] SETTLE_MS = { 800, 1200, 2000, 3000, 5000 };
-    /** the delay a fresh install starts on */
     static final int SETTLE_DEFAULT = 1;
-    /** what the run gives a capture before it stages the next recipe, in ms (the shutter key's press → release, automated) */
     static final int SHUTTER_MS = 2500;
 
-    /** the frame list the run writes into the app's files dir; the frames themselves are named by the camera */
     static final String MANIFEST = "samples.txt";
-    /** field separator of a manifest line; no recipe name contains it (RecipesTest) */
     static final String SEP = "|";
 
-    // ------------------------------------------------------------ the app menu
+    // ------------------------------------------------------------ Magic Lantern tabbed menu
+    static int nextTab(int tab, int dir) { return (tab + TABS + dir) % TABS; }
+
+    static int tabRows(int tab) {
+        switch (tab) {
+            case TAB_FILM: return FILM_ROWS;
+            case TAB_OVL: return OVL_ROWS;
+            case TAB_SHOOT: return SHOOT_ROWS;
+            case TAB_EXPO: return EXPO_ROWS;
+            case TAB_LINK: return LINK_ROWS;
+            case TAB_SYS: return SYS_ROWS;
+            default: return 0;
+        }
+    }
+
+    static int nextTabRow(int tab, int row, int dir) {
+        int n = tabRows(tab);
+        return n <= 0 ? 0 : (row + n + dir) % n;
+    }
+
+    static String tabTitle(int tab) {
+        switch (tab) {
+            case TAB_FILM: return Lang.t("ml_tab_film");
+            case TAB_OVL: return Lang.t("ml_tab_ovl");
+            case TAB_SHOOT: return Lang.t("ml_tab_shoot");
+            case TAB_EXPO: return Lang.t("ml_tab_expo");
+            case TAB_LINK: return Lang.t("ml_tab_link");
+            case TAB_SYS: return Lang.t("ml_tab_sys");
+            default: return "?";
+        }
+    }
+
+    static String[] tabTitles() {
+        String[] out = new String[TABS];
+        for (int i = 0; i < TABS; i++) out[i] = tabTitle(i);
+        return out;
+    }
+
+    static int[] tabHeaderIcons() { return TAB_ICONS.clone(); }
+
+    static int[] tabIcons(int tab) {
+        switch (tab) {
+            case TAB_FILM: return FILM_ICONS.clone();
+            case TAB_OVL: return OVL_ICONS.clone();
+            case TAB_SHOOT: return SHOOT_ICONS.clone();
+            case TAB_EXPO: return EXPO_ICONS.clone();
+            case TAB_LINK: return LINK_ICONS.clone();
+            case TAB_SYS: return SYS_ICONS.clone();
+            default: return new int[0];
+        }
+    }
+
+    static String tabRowLabel(int tab, int row, boolean intvRunning) {
+        switch (tab) {
+            case TAB_FILM:
+                switch (row) {
+                    case FILM_BROWSE: return Lang.t("menu_browse");
+                    case FILM_NEW: return Lang.t("menu_new");
+                    case FILM_ROLL: return Lang.t("ml_row_roll");
+                    case FILM_LOCK: return Lang.t("ml_row_lock_stock");
+                    case FILM_REWIND: return Lang.t("ml_row_rewind");
+                }
+                break;
+            case TAB_OVL:
+                switch (row) {
+                    case OVL_VF: return Lang.t("ml_row_vf");
+                    case OVL_PANEL: return Lang.t("menu_panel");
+                    case OVL_CROP: return Lang.t("ml_row_crop");
+                    case OVL_MASK: return Lang.t("ml_row_mask");
+                    case OVL_GRID: return Lang.t("ml_row_grid");
+                    case OVL_SAFE: return Lang.t("ml_row_safe");
+                }
+                break;
+            case TAB_SHOOT:
+                switch (row) {
+                    case SHOOT_INTV_RUN: return Lang.t(intvRunning ? "ml_row_intv_stop" : "ml_row_intv_start");
+                    case SHOOT_INTV_SEC: return Lang.t("ml_row_intv_sec");
+                    case SHOOT_INTV_FRAMES: return Lang.t("ml_row_intv_frames");
+                    case SHOOT_AEB: return Lang.t("ml_row_aeb");
+                }
+                break;
+            case TAB_EXPO:
+                switch (row) {
+                    case EXPO_QUAL: return Params.rowName(Params.R_QUAL);
+                    case EXPO_WB: return Params.rowName(Params.R_WBMODE);
+                    case EXPO_DRO: return Params.rowName(Params.R_DRO);
+                    case EXPO_RESET: return Lang.t("menu_reset");
+                }
+                break;
+            case TAB_LINK:
+                switch (row) {
+                    case LINK_QR: return Lang.t("menu_read_qr");
+                    case LINK_TRANSFER: return Lang.t("menu_transfer");
+                    case LINK_SYNC: return Lang.t("menu_sync");
+                }
+                break;
+            case TAB_SYS:
+                switch (row) {
+                    case SYS_LANG: return Lang.t("menu_language");
+                    case SYS_REPORT: return Lang.t("menu_report");
+                    case SYS_ABOUT: return Lang.t("menu_about");
+                    case SYS_DEV: return Lang.t("menu_dev");
+                }
+                break;
+        }
+        return "?" + tab + ":" + row;
+    }
+
+    static String tabRowDetail(int tab, int row, FilmRoll roll, boolean intvRunning) {
+        switch (tab) {
+            case TAB_FILM:
+                switch (row) {
+                    case FILM_BROWSE: return Lang.t("menu_browse_detail");
+                    case FILM_NEW: return Lang.t("menu_new_detail");
+                    case FILM_ROLL: return Lang.t("ml_row_roll_detail");
+                    case FILM_LOCK: return Lang.t("ml_row_lock_stock_detail");
+                    case FILM_REWIND: {
+                        String b = roll != null ? roll.statusBadge() : null;
+                        return b != null ? b + "  ·  " + Lang.t("ml_row_rewind_detail") : Lang.t("ml_row_rewind_detail");
+                    }
+                }
+                break;
+            case TAB_OVL:
+                switch (row) {
+                    case OVL_VF: return Lang.t("ml_row_vf_detail");
+                    case OVL_PANEL: return Lang.t("menu_panel_detail");
+                    case OVL_CROP: return Lang.t("ml_row_crop_detail");
+                    case OVL_MASK: return Lang.t("ml_row_mask_detail");
+                    case OVL_GRID: return Lang.t("ml_row_grid_detail");
+                    case OVL_SAFE: return Lang.t("ml_row_safe_detail");
+                }
+                break;
+            case TAB_SHOOT:
+                switch (row) {
+                    case SHOOT_INTV_RUN: return Lang.t(intvRunning ? "ml_row_intv_running_detail" : "ml_row_intv_start_detail");
+                    case SHOOT_INTV_SEC: return Lang.t("ml_row_intv_sec_detail");
+                    case SHOOT_INTV_FRAMES: return Lang.t("ml_row_intv_frames_detail");
+                    case SHOOT_AEB: return Lang.t("ml_row_aeb_detail");
+                }
+                break;
+            case TAB_EXPO:
+                switch (row) {
+                    case EXPO_QUAL: return Lang.t("ml_row_qual_detail");
+                    case EXPO_WB: return Lang.t("ml_row_wb_detail");
+                    case EXPO_DRO: return Lang.t("ml_row_dro_detail");
+                    case EXPO_RESET: return Lang.t("menu_reset_detail");
+                }
+                break;
+            case TAB_LINK:
+                switch (row) {
+                    case LINK_QR: return Lang.t("menu_read_qr_detail");
+                    case LINK_TRANSFER: return Lang.t("menu_transfer_detail");
+                    case LINK_SYNC: return Lang.t("menu_sync_detail");
+                }
+                break;
+            case TAB_SYS:
+                switch (row) {
+                    case SYS_LANG: return Lang.t("menu_language_detail");
+                    case SYS_REPORT: return Lang.t("menu_report_detail");
+                    case SYS_ABOUT: return Lang.t("menu_about_detail");
+                    case SYS_DEV: return Lang.t("menu_dev_detail");
+                }
+                break;
+        }
+        return "";
+    }
+
+    static String tabRowValue(int tab, int row, FilmRoll roll, MlConfig ml, int overlay, int langChoice, int[] edit) {
+        switch (tab) {
+            case TAB_FILM:
+                if (row == FILM_ROLL) return roll != null ? FilmRoll.modeLabel(roll.mode()) : Lang.t("value_off");
+                if (row == FILM_LOCK) return Lang.t(roll != null && roll.lockStock() ? "value_on" : "value_off");
+                return null;
+            case TAB_OVL:
+                switch (row) {
+                    case OVL_VF: return ml != null ? MlConfig.vfLabel(ml.vfStyle) : MlConfig.vfLabel(MlConfig.VF_ML_OSD);
+                    case OVL_PANEL: return panelLabel(overlay);
+                    case OVL_CROP: return ml != null ? MlConfig.cropLabel(ml.crop) : Lang.t("value_off");
+                    case OVL_MASK: return ml != null ? MlConfig.maskLabel(ml.cropMask) : MlConfig.maskLabel(MlConfig.MASK_DIM);
+                    case OVL_GRID: return ml != null ? MlConfig.gridLabel(ml.grid) : Lang.t("value_off");
+                    case OVL_SAFE: return ml != null ? MlConfig.safeLabel(ml.safe) : Lang.t("value_off");
+                    default: return null;
+                }
+            case TAB_SHOOT:
+                switch (row) {
+                    case SHOOT_INTV_SEC: return ml != null ? MlConfig.intvSecLabel(ml.intvSecIdx) : MlConfig.intvSecLabel(MlConfig.INTV_SEC_DEFAULT);
+                    case SHOOT_INTV_FRAMES: return ml != null ? MlConfig.intvFramesLabel(ml.intvFramesIdx) : MlConfig.intvFramesLabel(MlConfig.INTV_FRAMES_DEFAULT);
+                    case SHOOT_AEB: return ml != null ? MlConfig.aebLabel(ml.aeb) : Lang.t("value_off");
+                    default: return null;
+                }
+            case TAB_EXPO:
+                if (edit == null || edit.length < Params.N) return null;
+                switch (row) {
+                    case EXPO_QUAL: return Params.fmt(Params.R_QUAL, edit[Params.R_QUAL], edit);
+                    case EXPO_WB: return Params.fmt(Params.R_WBMODE, edit[Params.R_WBMODE], edit);
+                    case EXPO_DRO: return Params.fmt(Params.R_DRO, edit[Params.R_DRO], edit);
+                    default: return null;
+                }
+            case TAB_SYS:
+                return row == SYS_LANG ? Lang.choiceLabel(langChoice) : null;
+            default:
+                return null;
+        }
+    }
+
+    static int tabRowDot(int tab, int row, FilmRoll roll, MlConfig ml, int overlay, int[] cur, int[] edit, boolean intvRunning) {
+        switch (tab) {
+            case TAB_FILM:
+                if (row == FILM_ROLL) return roll != null && roll.enabled() ? (roll.finished() ? DOT_WARN : DOT_ON) : DOT_OFF;
+                if (row == FILM_LOCK) return roll != null && roll.lockStock() ? DOT_ON : DOT_OFF;
+                if (row == FILM_REWIND) return roll != null && roll.finished() ? DOT_WARN : (roll != null && roll.shot() > 0 ? DOT_ON : DOT_OFF);
+                return DOT_NONE;
+            case TAB_OVL:
+                if (row == OVL_VF) return ml != null && ml.vfStyle != MlConfig.VF_ML_OSD ? DOT_ON : DOT_OFF;
+                if (row == OVL_PANEL) return Params.panelUp(overlay) ? DOT_ON : DOT_OFF;
+                if (row == OVL_CROP) return ml != null && ml.crop != MlConfig.CROP_OFF ? DOT_ON : DOT_OFF;
+                if (row == OVL_MASK) return ml != null && ml.crop != MlConfig.CROP_OFF ? DOT_ON : DOT_OFF;
+                if (row == OVL_GRID) return ml != null && ml.grid != MlConfig.GRID_OFF ? DOT_ON : DOT_OFF;
+                if (row == OVL_SAFE) return ml != null && ml.safe != MlConfig.SAFE_OFF ? DOT_ON : DOT_OFF;
+                return DOT_NONE;
+            case TAB_SHOOT:
+                if (row == SHOOT_INTV_RUN) return intvRunning ? DOT_WARN : DOT_OFF;
+                if (row == SHOOT_AEB) return ml != null && ml.aeb != MlConfig.AEB_OFF ? DOT_WARN : DOT_OFF;
+                return DOT_NONE;
+            case TAB_EXPO:
+                if (cur == null || edit == null || edit.length < Params.N) return DOT_NONE;
+                if (row == EXPO_QUAL) return edit[Params.R_QUAL] != cur[Params.R_QUAL] ? DOT_WARN : DOT_ON;
+                if (row == EXPO_WB) return edit[Params.R_WBMODE] == Params.WB_KELVIN ? DOT_ON : DOT_OFF;
+                if (row == EXPO_DRO) return edit[Params.R_DRO] != 0 ? DOT_ON : DOT_OFF;
+                return DOT_NONE;
+            default:
+                return DOT_NONE;
+        }
+    }
+
+    // ------------------------------------------------------------ legacy / developer menu
+    /** the icon of each row of a level, in row order */
+    static int[] icons(int level) { return level == LEVEL_APP ? FILM_ICONS.clone() : DEV_ICONS.clone(); }
+
     /** how many rows a level has */
-    static int rows(int level) { return level == LEVEL_APP ? APP_ROWS : ROWS; }
+    static int rows(int level) { return level == LEVEL_APP ? FILM_ROWS : ROWS; }
 
     /** the row above / below on a level, wrapping */
     static int nextRow(int level, int row, int dir) { int n = rows(level); return (row + n + dir) % n; }
-
-    /** an app menu row's title */
-    static String appLabel(int row) {
-        switch (row) {
-            case APP_BROWSE: return Lang.t("menu_browse");
-            case APP_NEW: return Lang.t("menu_new");
-            case APP_READ_QR: return Lang.t("menu_read_qr");
-            case APP_TRANSFER: return Lang.t("menu_transfer");
-            case APP_SYNC: return Lang.t("menu_sync");
-            case APP_PANEL: return Lang.t("menu_panel");
-            case APP_LANG: return Lang.t("menu_language");
-            case APP_RESET: return Lang.t("menu_reset");
-            case APP_REPORT: return Lang.t("menu_report");
-            case APP_ABOUT: return Lang.t("menu_about");
-            case APP_DEV: return Lang.t("menu_dev");
-            default: return "?" + row;
-        }
-    }
-
-    /** the line under an app menu row's title */
-    static String appDetail(int row) {
-        switch (row) {
-            case APP_BROWSE: return Lang.t("menu_browse_detail");
-            case APP_NEW: return Lang.t("menu_new_detail");
-            case APP_READ_QR: return Lang.t("menu_read_qr_detail");
-            case APP_TRANSFER: return Lang.t("menu_transfer_detail");
-            case APP_SYNC: return Lang.t("menu_sync_detail");
-            case APP_PANEL: return Lang.t("menu_panel_detail");
-            case APP_LANG: return Lang.t("menu_language_detail");
-            case APP_RESET: return Lang.t("menu_reset_detail");
-            case APP_REPORT: return Lang.t("menu_report_detail");
-            case APP_ABOUT: return Lang.t("menu_about_detail");
-            case APP_DEV: return Lang.t("menu_dev_detail");
-            default: return "";
-        }
-    }
-
-    /**
-     * The value an app menu row shows at its right edge, which left / right change in place; null for a row that has
-     * none. Panel visibility shows the panel state: Full, Label (the pill) or Hidden. Language shows the choice
-     * ({@link Lang#choiceLabel}): Auto, or a language by its own name.
-     */
-    static String appValue(int row, int overlay, int langChoice) {
-        switch (row) {
-            case APP_PANEL: return panelLabel(overlay);
-            case APP_LANG: return Lang.choiceLabel(langChoice);
-            default: return null;
-        }
-    }
 
     /** a panel state as the menu names it */
     static String panelLabel(int overlay) {
@@ -122,20 +321,15 @@ final class DevTools {
         }
     }
 
-    /** the panel states in the order trash and the Panel visibility row walk them */
     static final int[] PANELS = { Params.OV_FULL, Params.OV_QUIET, Params.OV_PILL, Params.OV_HIDDEN };
 
-    /** the panel state trash or left / right lands on: full → no keys → label → hidden, wrapping; the browser is never one of them */
     static int nextPanel(int overlay, int dir) {
-        int pos = 0;                                              // from anything else — the browser — as from full
+        int pos = 0;
         for (int i = 0; i < PANELS.length; i++) if (PANELS[i] == overlay) pos = i;
         return PANELS[(pos + PANELS.length + dir) % PANELS.length];
     }
 
-    /**
-     * The About page: {name, value}. The version comes from the installed package at runtime, never from here. The sponsor
-     * ask goes under it ({@link #aboutFooter}).
-     */
+    /** The About page: {name, value}. The version comes from the installed package at runtime, never from here. */
     static String[][] about(String version, String model, String firmware, String platform) {
         return new String[][] {
             { Lang.t("about_version"), orShown(version) },
@@ -143,52 +337,25 @@ final class DevTools {
             { Lang.t("about_firmware"), orShown(firmware) },
             { Lang.t("about_platform"), orShown(platform) },
             { Lang.t("about_source"), "github.com/voxivoid/recipe-lab-sony-pmca" },
+            { Lang.t("about_base"), "Based on Recipe Lab by Andre Domingues" },
         };
     }
 
-    /**
-     * The About page's footer, centred under the facts: the sponsor ask (drawn after a heart), then where to give —
-     * Ko-fi first, as it needs no GitHub account.
-     */
-    static String[] aboutFooter() {
-        return new String[] { Lang.t("about_love"), SPONSOR_URL, "github.com/sponsors/voxivoid" };
-    }
-
-    /** the line at the top of the live view, after its drawn heart: the ask and where to give */
-    static String sponsorLine() { return Lang.t("about_love") + "  " + SPONSOR_URL; }
-
-    /** where the sponsor ask sends people: Ko-fi, which needs no account anywhere */
-    static final String SPONSOR_URL = "ko-fi.com/voxivoid";
-
     // ------------------------------------------------------------ Transfer to phone
     static String transferTitle() { return Lang.t("transfer_title"); }
-    /** Sync recipes is the same page under its own title, telling the phone's other way in */
     static String syncTitle() { return Lang.t("sync_title"); }
 
-    /**
-     * What the Transfer to phone page shows (MenuView draws it): a status chip, the hotspot's network name and password
-     * large in a card, one line of what to do, and a footer with the address, the last request and the totals.
-     */
     static final class TransferPage {
-        /** the chip's colour: neutral while starting, green when the phone can join, red when something is wrong */
         static final int STARTING = 0, READY = 1, ERROR = 2;
         int tone;
         String chip, networkLabel, network, passwordLabel, password;
-        /** what went wrong, said under the card; null when nothing did */
         String problem;
-        /** what to do now: join and import, or how to try again */
         String instruction;
-        /** footer: the address, the last request (or a hotspot note, or waiting), the totals */
         String address, last, totals;
     }
 
-    /** The Transfer to phone page for {@code s}. */
     static TransferPage transferPage(TransferState s, Stats stats, double rate) { return transferPage(s, stats, rate, false); }
 
-    /**
-     * The page for {@code s}; {@code rate} is bytes per second. A server problem outranks a working hotspot.
-     * {@code sync} is the Sync recipes page: the same link, with what to open on the phone for recipes.
-     */
     static TransferPage transferPage(TransferState s, Stats stats, double rate, boolean sync) {
         TransferPage p = new TransferPage();
         p.problem = transferProblem(s);
@@ -209,7 +376,6 @@ final class DevTools {
         return p;
     }
 
-    /** what stops the transfer, in the display language: the hotspot's failure first, then the server's; null when none */
     static String transferProblem(TransferState s) {
         String d = s.detail();
         switch (s.status()) {
@@ -227,17 +393,11 @@ final class DevTools {
     }
 
     // ------------------------------------------------------------ the reset question (hold trash, or Reset settings)
-    /** the question asked before the factory look is stored: it replaces whatever the camera has now */
     static String resetTitle() { return Lang.t("reset_title"); }
     static String resetBody() { return Lang.t("reset_body"); }
-    /** the answers; Cancel is the one highlighted when the question opens, so a stray centre press changes nothing */
     static String[] resetOptions() { return new String[] { Lang.t("button_reset"), Lang.t("button_cancel") }; }
     static final int RESET_DEFAULT = 1;
 
-    /**
-     * What the key probe found, as one line: "has Fn AEL C1  ·  lacks DISP  ·  unknown ZOOM_T". {@code has} lines up
-     * with {@code scans}; a null entry is a key the camera would not answer for.
-     */
     static String keysFound(int[] scans, Boolean[] has) {
         StringBuilder yes = new StringBuilder(), no = new StringBuilder(), unk = new StringBuilder();
         for (int i = 0; i < scans.length; i++) {
@@ -252,24 +412,15 @@ final class DevTools {
         return out.toString();
     }
 
-    /** the key logger's and keys.txt's "unknown", which stays English like the rest of the file */
     private static String orUnknown(String s) { return s == null || s.isEmpty() ? "unknown" : s; }
-    /** the same on the About page, in the display language */
     private static String orShown(String s) { return s == null || s.isEmpty() ? Lang.t("value_unknown") : s; }
 
     // ------------------------------------------------------------ the key logger
-    /** how many events the logger keeps on screen, newest first */
     static final int LOG_LINES = 10;
-    /** the file the logger appends to in the app's files dir */
     static final String KEY_LOG = "keys.txt";
 
-    /** the logger page title: the body it runs on */
     static String logTitle(String model, String platform) { return "KEY LOGGER  ·  " + orUnknown(model) + "  ·  " + orUnknown(platform); }
 
-    /**
-     * One key event: {"down 595", "DELETE  ·  repeat 0  ·  logic 1103"}. The scan code is what a compatibility report
-     * needs; the name, the repeat count and Sony's logic code (null before platform API 3) are what make sense of it.
-     */
     static String[] logLine(boolean down, int scan, int repeat, Integer logic) {
         String name = Keys.name(scan);
         return new String[] { (down ? "down " : "up   ") + scan,
@@ -277,10 +428,8 @@ final class DevTools {
     }
 
     // ------------------------------------------------------------ the developer menu
-    /** the row above / below, wrapping */
     static int nextRow(int row, int dir) { return nextRow(LEVEL_DEV, row, dir); }
 
-    /** a row's title; the snapshot row and the delay row say what they will do next */
     static String rowLabel(int row, boolean snapshotTaken, int settle) {
         switch (row) {
             case ROW_SNAPSHOT: return Lang.t(snapshotTaken ? "dev_settings_diff" : "dev_settings_snapshot");
@@ -292,7 +441,6 @@ final class DevTools {
         }
     }
 
-    /** the line under a row's title */
     static String rowDetail(int row, boolean snapshotTaken) {
         switch (row) {
             case ROW_SNAPSHOT: return Lang.t(snapshotTaken ? "dev_snapshot_compare" : "dev_snapshot_store");
@@ -304,51 +452,34 @@ final class DevTools {
         }
     }
 
-    /** the value a developer menu row shows at its right edge, which left / right change in place; null for none */
     static String rowValue(int row, int settle) { return row == ROW_SETTLE ? settleLabel(settle) : null; }
 
     // ------------------------------------------------------------ the settle delay
-    /** a stored delay index brought back into the table */
     static int clampSettle(int idx) { return idx >= 0 && idx < SETTLE_MS.length ? idx : SETTLE_DEFAULT; }
-
-    /** the next / previous delay, wrapping */
     static int nextSettle(int idx, int dir) { return (clampSettle(idx) + SETTLE_MS.length + dir) % SETTLE_MS.length; }
 
-    /** a delay as the menu shows it: "1.2 s" (the number built by hand — String.format would follow the camera's locale) */
     static String settleLabel(int idx) {
         int ms = SETTLE_MS[clampSettle(idx)];
         return Lang.t("value_seconds", (ms / 1000) + "." + (ms % 1000) / 100);
     }
 
     // ------------------------------------------------------------ the sample run
-    /** the run needs the live camera: without it nothing is applied and nothing can be shot */
     static String noPreview() { return Lang.t("dev_no_preview"); }
-
-    /** the sticky line while the run walks the table; frames count from 1 */
     static String progress(int frame, int total, String recipeName) { return Lang.t("dev_progress", frame, total, recipeName); }
-
-    /** the run reached the end of the table */
     static String doneMessage(int shot, int total) { return Lang.t("dev_done", shot, total, MANIFEST); }
 
-    /** MENU during the run */
     static String stoppedMessage(int shot, int total) {
         return shot == 0 ? Lang.t("dev_stopped_none") : Lang.t("dev_stopped", shot, total, MANIFEST);
     }
 
-    /** the camera refused a capture: the run cannot go on, and the frames so far are still listed */
     static String shootFailed(int frame, int shot, String error) { return Lang.t("dev_shoot_failed", frame, error, shot, MANIFEST); }
 
     // ------------------------------------------------------------ the manifest
-    /**
-     * The first line of a run: what the columns are, and the delay it was shot with. Appended to, so a file can
-     * hold several runs and each one says how it was made.
-     */
     static String manifestHeader(int total, int settleMs) {
         return "# recipe-lab samples  ·  " + total + " frames in recipe order  ·  settle " + settleMs + " ms"
                 + "  ·  frame" + SEP + "recipe" + SEP + "brand" + SEP + "values";
     }
 
-    /** one frame: its number in the run, and the recipe that was applied for it — in English whatever the menu shows */
     static String manifestLine(int frame, int recipeIndex) {
         Recipes.Recipe r = Recipes.ALL[recipeIndex];
         int was = Lang.use(Lang.EN);
