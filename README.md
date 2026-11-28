@@ -498,6 +498,8 @@ OpenMemories-Platform: MIT, © 2017 ma1co.
 [ZXing](https://github.com/zxing/zxing) 3.3.3, the QR code reader subset (`src/com/google/zxing`): Apache-2.0, © ZXing authors
 (patched where the camera's Java lacks a call, marked "Recipe Lab:" in the source).
 Inter, Archivo and Space Mono, cut for the recipe card (`assets/fonts/Card*.ttf`): SIL OFL 1.1, © their project authors.
+[Magic Lantern](https://github.com/frantony/magic-lantern) open-source firmware assets (`assets/ml/logo.png`, `assets/ml/icons/*.png`, `assets/ml/cropmks/*.bmp`, `assets/fonts/MagicLanternOSD.ttf` compiled from `src/font-med.in`): GPL-2.0-or-later, © 2009 Trammell Hudson & the Magic Lantern contributors (`2_1.bmp` from `dannephoto/magic-lantern_jip_hop`).
+Barlow Condensed Bold (`assets/fonts/MlBarlowCondensed-Bold.ttf`, ASCII subset from Google Fonts): SIL OFL 1.1, © 2017 The Barlow Project Authors (Jeremy Tribby).
 
 Additional term under GPL-3.0 section 7(b): any copy or modified version must preserve the attribution
 "Based on Recipe Lab by André Domingues" in its source notices and, where it has an interactive user interface, in

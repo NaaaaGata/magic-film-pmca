@@ -255,6 +255,7 @@ final class TextEn {
         { "about_platform", "platform" },
         { "about_source", "source" },
         { "about_base", "attribution" },
+        { "about_ml", "assets" },
         { "action_tab", "tab" },
 
         // ---- Magic Lantern + M-Film tabs & controls
@@ -273,7 +274,7 @@ final class TextEn {
         { "ml_row_vf", "Viewfinder mode" },
         { "ml_row_vf_detail", "ML OSD, SLR meter, or M-Film analog back" },
         { "ml_row_crop", "Cropmarks" },
-        { "ml_row_crop_detail", "Cinema and photo aspect ratio guides" },
+        { "ml_row_crop_detail", "ML .BMP overlays, aspect guides, and RECIPLAB/CROPMKS/*.BMP" },
         { "ml_row_mask", "Crop mask" },
         { "ml_row_mask_detail", "Darken letterbox bars or draw lines only" },
         { "ml_row_grid", "Framing grid" },

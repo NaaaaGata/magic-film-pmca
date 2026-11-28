@@ -1,7 +1,7 @@
 package com.voxivoid.recipelab;
 
 /**
- * Magic Lantern + M-Film configuration state: viewfinder style, aspect cropmarks,
+ * Magic Lantern + M-Film configuration state: viewfinder style, genuine ML .BMP & aspect cropmarks,
  * framing grids, safe-area guides, intervalometer timing, and 3-frame AE bracketing.
  * Pure Java, no android.* imports (tools/test.sh).
  */
@@ -9,8 +9,19 @@ final class MlConfig {
     // Viewfinder modes
     static final int VF_ML_OSD = 0, VF_SLR = 1, VF_FILM_PEEK = 2, VF_FILM_PURE = 3, VF_COUNT = 4;
 
-    // Aspect ratio cropmarks
-    static final int CROP_OFF = 0, CROP_239 = 1, CROP_185 = 2, CROP_169 = 3, CROP_11 = 4, CROP_45 = 5, CROP_COUNT = 6;
+    // Built-in cropmark modes (0 = off; 1..8 map to official ML .BMP assets; 9..10 vector aspect frames)
+    static final int CROP_OFF = 0,
+            CROP_239 = 1,
+            CROP_200 = 2,
+            CROP_169 = 3,
+            CROP_HD_SAFE = 4,
+            CROP_PHI_PHOTO = 5,
+            CROP_PHI_VIDEO = 6,
+            CROP_CROSSMETER = 7,
+            CROP_PASSPORT = 8,
+            CROP_11 = 9,
+            CROP_45 = 10,
+            CROP_COUNT = 11;
 
     // Crop mask style
     static final int MASK_DIM = 0, MASK_LINE = 1, MASK_COUNT = 2;
@@ -40,8 +51,36 @@ final class MlConfig {
     int intvFramesIdx = INTV_FRAMES_DEFAULT;
     int aeb = AEB_OFF;
 
+    private String[] sdCrops = new String[0];
+    private String customCrop = "";
+
     void stepVf(int dir) { vfStyle = wrap(vfStyle, dir, VF_COUNT); }
-    void stepCrop(int dir) { crop = wrap(crop, dir, CROP_COUNT); }
+
+    void setSdCrops(String[] files) {
+        sdCrops = files != null ? files.clone() : new String[0];
+        if (!customCrop.isEmpty()) {
+            for (int i = 0; i < sdCrops.length; i++) {
+                if (customCrop.equalsIgnoreCase(sdCrops[i])) {
+                    crop = CROP_COUNT + i;
+                    customCrop = sdCrops[i];
+                    return;
+                }
+            }
+            customCrop = "";
+            if (crop >= CROP_COUNT) crop = CROP_OFF;
+        } else if (crop >= CROP_COUNT) {
+            crop = CROP_OFF;
+        }
+    }
+
+    String[] sdCrops() { return sdCrops.clone(); }
+
+    void stepCrop(int dir) {
+        int total = CROP_COUNT + sdCrops.length;
+        crop = wrap(crop, dir, total);
+        customCrop = crop >= CROP_COUNT ? sdCrops[crop - CROP_COUNT] : "";
+    }
+
     void stepMask(int dir) { cropMask = wrap(cropMask, dir, MASK_COUNT); }
     void stepGrid(int dir) { grid = wrap(grid, dir, GRID_COUNT); }
     void stepSafe(int dir) { safe = wrap(safe, dir, SAFE_COUNT); }
@@ -57,10 +96,42 @@ final class MlConfig {
         return vfStyle == VF_FILM_PURE || (vfStyle == VF_FILM_PEEK && !s1Held);
     }
 
+    /** Bundled Magic Lantern .BMP asset path for built-in cropmarks, or null for Off / vector frames / SD cropmarks. */
+    static String cropAsset(int crop) {
+        switch (crop) {
+            case CROP_239: return "ml/cropmks/CineSco2.bmp";
+            case CROP_200: return "ml/cropmks/2_1.bmp";
+            case CROP_169: return "ml/cropmks/16x9_blk.bmp";
+            case CROP_HD_SAFE: return "ml/cropmks/hd_ta.bmp";
+            case CROP_PHI_PHOTO: return "ml/cropmks/PhiPhoto.bmp";
+            case CROP_PHI_VIDEO: return "ml/cropmks/PhiVideo.bmp";
+            case CROP_CROSSMETER: return "ml/cropmks/CrssMtr2.bmp";
+            case CROP_PASSPORT: return "ml/cropmks/Passport.bmp";
+            default: return null;
+        }
+    }
+
+    /** Filename under RECIPLAB/CROPMKS when a custom SD cropmark is selected, or null otherwise. */
+    String sdCropFile() {
+        if (crop >= CROP_COUNT && (crop - CROP_COUNT) < sdCrops.length) {
+            return sdCrops[crop - CROP_COUNT];
+        }
+        return null;
+    }
+
+    String currentCropLabel() {
+        String sd = sdCropFile();
+        if (sd != null) {
+            int dot = sd.lastIndexOf('.');
+            return dot > 0 ? sd.substring(0, dot) : sd;
+        }
+        return cropLabel(crop);
+    }
+
     static float cropAspect(int crop) {
         switch (crop) {
             case CROP_239: return 2.39f;
-            case CROP_185: return 1.85f;
+            case CROP_200: return 2.0f;
             case CROP_169: return 16f / 9f;
             case CROP_11: return 1.0f;
             case CROP_45: return 0.8f;
@@ -119,9 +190,14 @@ final class MlConfig {
 
     static String cropLabel(int crop) {
         switch (clamp(crop, CROP_COUNT, CROP_OFF)) {
-            case CROP_239: return "2.39:1";
-            case CROP_185: return "1.85:1";
-            case CROP_169: return "16:9";
+            case CROP_239: return "2.39 Scope";
+            case CROP_200: return "2:1 Univis.";
+            case CROP_169: return "16:9 Matte";
+            case CROP_HD_SAFE: return "HD Safe";
+            case CROP_PHI_PHOTO: return "Phi Photo";
+            case CROP_PHI_VIDEO: return "Phi Video";
+            case CROP_CROSSMETER: return "CrossMeter";
+            case CROP_PASSPORT: return "Passport";
             case CROP_11: return "1:1";
             case CROP_45: return "4:5";
             default: return Lang.t("value_off");
@@ -179,29 +255,33 @@ final class MlConfig {
     }
 
     String encode() {
-        return vfStyle + ";" + crop + ";" + cropMask + ";" + grid + ";" + safe + ";" + intvSecIdx + ";" + intvFramesIdx + ";" + aeb;
+        String safeCustom = customCrop.replace(';', '_');
+        return vfStyle + ";" + crop + ";" + cropMask + ";" + grid + ";" + safe + ";"
+                + intvSecIdx + ";" + intvFramesIdx + ";" + aeb + ";" + safeCustom;
     }
 
     static MlConfig decode(String s) {
         MlConfig c = new MlConfig();
         if (s == null || s.isEmpty()) return c;
-        String[] p = s.split(";");
+        String[] p = s.split(";", -1);
         try {
-            if (p.length >= 1) c.vfStyle = clamp(Integer.parseInt(p[0].trim()), VF_COUNT, VF_ML_OSD);
-            if (p.length >= 2) c.crop = clamp(Integer.parseInt(p[1].trim()), CROP_COUNT, CROP_OFF);
-            if (p.length >= 3) c.cropMask = clamp(Integer.parseInt(p[2].trim()), MASK_COUNT, MASK_DIM);
-            if (p.length >= 4) c.grid = clamp(Integer.parseInt(p[3].trim()), GRID_COUNT, GRID_OFF);
-            if (p.length >= 5) c.safe = clamp(Integer.parseInt(p[4].trim()), SAFE_COUNT, SAFE_OFF);
-            if (p.length >= 6) c.intvSecIdx = clamp(Integer.parseInt(p[5].trim()), INTV_SEC.length, INTV_SEC_DEFAULT);
-            if (p.length >= 7) c.intvFramesIdx = clamp(Integer.parseInt(p[6].trim()), INTV_FRAMES.length, INTV_FRAMES_DEFAULT);
-            if (p.length >= 8) c.aeb = clamp(Integer.parseInt(p[7].trim()), AEB_COUNT, AEB_OFF);
+            if (p.length >= 1 && !p[0].isEmpty()) c.vfStyle = clamp(Integer.parseInt(p[0].trim()), VF_COUNT, VF_ML_OSD);
+            if (p.length >= 2 && !p[1].isEmpty()) c.crop = Math.max(0, Integer.parseInt(p[1].trim()));
+            if (p.length >= 3 && !p[2].isEmpty()) c.cropMask = clamp(Integer.parseInt(p[2].trim()), MASK_COUNT, MASK_DIM);
+            if (p.length >= 4 && !p[3].isEmpty()) c.grid = clamp(Integer.parseInt(p[3].trim()), GRID_COUNT, GRID_OFF);
+            if (p.length >= 5 && !p[4].isEmpty()) c.safe = clamp(Integer.parseInt(p[4].trim()), SAFE_COUNT, SAFE_OFF);
+            if (p.length >= 6 && !p[5].isEmpty()) c.intvSecIdx = clamp(Integer.parseInt(p[5].trim()), INTV_SEC.length, INTV_SEC_DEFAULT);
+            if (p.length >= 7 && !p[6].isEmpty()) c.intvFramesIdx = clamp(Integer.parseInt(p[6].trim()), INTV_FRAMES.length, INTV_FRAMES_DEFAULT);
+            if (p.length >= 8 && !p[7].isEmpty()) c.aeb = clamp(Integer.parseInt(p[7].trim()), AEB_COUNT, AEB_OFF);
+            if (p.length >= 9) c.customCrop = p[8].trim();
+            if (c.crop >= CROP_COUNT && c.customCrop.isEmpty()) c.crop = CROP_OFF;
         } catch (NumberFormatException ignored) {
             return new MlConfig();
         }
         return c;
     }
 
-    private static int wrap(int cur, int dir, int count) { return (cur + count + dir) % count; }
+    private static int wrap(int cur, int dir, int count) { return count <= 0 ? 0 : (cur + count + dir) % count; }
     private static int clamp(int v, int count, int def) { return v >= 0 && v < count ? v : def; }
     private static int clampEv(int ev) { return Math.max(-15, Math.min(15, ev)); }
 }

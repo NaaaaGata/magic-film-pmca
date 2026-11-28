@@ -1,12 +1,15 @@
 package com.voxivoid.recipelab;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.view.View;
+
+import java.io.File;
 
 /**
  * Magic Lantern + M-Film live-view overlay:
@@ -25,6 +28,8 @@ public class MlOsdView extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG),
             dim = new Paint(), mono = new Paint(Paint.ANTI_ALIAS_FLAG), monoBold = new Paint(Paint.ANTI_ALIAS_FLAG),
             ui = new Paint(Paint.ANTI_ALIAS_FLAG), uiBold = new Paint(Paint.ANTI_ALIAS_FLAG),
+            filmTitle = new Paint(Paint.ANTI_ALIAS_FLAG),
+            bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG),
             seg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
 
@@ -33,6 +38,7 @@ public class MlOsdView extends View {
     private boolean s1Held = false;
     private MlConfig cfg = new MlConfig();
     private FilmRoll roll = new FilmRoll();
+    private File cardRoot;
     private String sceneMode;
     private Recipes.Recipe recipe;
     private int[] edit;
@@ -45,10 +51,13 @@ public class MlOsdView extends View {
         super(c, a);
         d = c.getResources().getDisplayMetrics().density;
         stroke.setStyle(Paint.Style.STROKE);
-        mono.setTypeface(Typeface.MONOSPACE);
-        monoBold.setTypeface(Typeface.MONOSPACE);
+        Typeface osdTf = MlAssets.osdFont(c);
+        mono.setTypeface(osdTf);
+        monoBold.setTypeface(osdTf);
         monoBold.setFakeBoldText(true);
         uiBold.setFakeBoldText(true);
+        filmTitle.setTypeface(MlAssets.filmFont(c));
+        filmTitle.setFakeBoldText(true);
     }
 
     public void setTypeface(Typeface tf) {
@@ -65,13 +74,14 @@ public class MlOsdView extends View {
     }
 
     public void setState(int overlay, boolean browserOpen, boolean s1Held, MlConfig cfg, FilmRoll roll,
-                         String sceneMode, Recipes.Recipe recipe, int[] edit, boolean dirty, boolean edited,
+                         File cardRoot, String sceneMode, Recipes.Recipe recipe, int[] edit, boolean dirty, boolean edited,
                          boolean intvRunning, int intvShot, boolean aebRunning, String clock) {
         this.overlay = overlay;
         this.browserOpen = browserOpen;
         this.s1Held = s1Held;
         this.cfg = cfg != null ? cfg : new MlConfig();
         this.roll = roll != null ? roll : new FilmRoll();
+        this.cardRoot = cardRoot;
         this.sceneMode = sceneMode;
         this.recipe = recipe;
         this.edit = edit;
@@ -95,27 +105,33 @@ public class MlOsdView extends View {
             return;
         }
 
-        // 1. Cropmarks & framing guides over LiveView
+        // 1. Cropmarks (genuine ML .BMP overlay or vector aspect bars) & framing guides
         float cl = 0, ct = 0, cr = w, cb = h;
-        float aspect = MlConfig.cropAspect(cfg.crop);
-        if (aspect > 0f) {
-            float screenAspect = w / h;
-            float cw = w, ch = h;
-            if (aspect > screenAspect) ch = w / aspect;
-            else cw = h * aspect;
-            cl = (w - cw) / 2f;
-            ct = (h - ch) / 2f;
-            cr = cl + cw;
-            cb = ct + ch;
-            if (cfg.cropMask == MlConfig.MASK_DIM) {
-                dim.setColor(0xA6000000);
-                if (ct > 0) { c.drawRect(0, 0, w, ct, dim); c.drawRect(0, cb, w, h, dim); }
-                if (cl > 0) { c.drawRect(0, ct, cl, cb, dim); c.drawRect(cr, ct, w, cb, dim); }
+        Bitmap bmpCrop = MlAssets.cropmark(getContext(), cfg, cardRoot);
+        if (bmpCrop != null) {
+            r.set(0, 0, w, h);
+            c.drawBitmap(bmpCrop, null, r, bmpPaint);
+        } else {
+            float aspect = MlConfig.cropAspect(cfg.crop);
+            if (aspect > 0f) {
+                float screenAspect = w / h;
+                float cw = w, ch = h;
+                if (aspect > screenAspect) ch = w / aspect;
+                else cw = h * aspect;
+                cl = (w - cw) / 2f;
+                ct = (h - ch) / 2f;
+                cr = cl + cw;
+                cb = ct + ch;
+                if (cfg.cropMask == MlConfig.MASK_DIM) {
+                    dim.setColor(0xA6000000);
+                    if (ct > 0) { c.drawRect(0, 0, w, ct, dim); c.drawRect(0, cb, w, h, dim); }
+                    if (cl > 0) { c.drawRect(0, ct, cl, cb, dim); c.drawRect(cr, ct, w, cb, dim); }
+                }
+                stroke.setColor(cfg.cropMask == MlConfig.MASK_LINE ? 0xBB38BDF8 : 0x5538BDF8);
+                stroke.setStrokeWidth(d);
+                c.drawRect(cl, ct, cr, cb, stroke);
+                drawCornerBrackets(c, cl, ct, cr, cb, 10 * d, CYAN, 2 * d);
             }
-            stroke.setColor(cfg.cropMask == MlConfig.MASK_LINE ? 0xBB38BDF8 : 0x5538BDF8);
-            stroke.setStrokeWidth(d);
-            c.drawRect(cl, ct, cr, cb, stroke);
-            drawCornerBrackets(c, cl, ct, cr, cb, 10 * d, CYAN, 2 * d);
         }
 
         if (cfg.grid != MlConfig.GRID_OFF) drawGrid(c, cl, ct, cr, cb, cfg.grid);
@@ -178,22 +194,30 @@ public class MlOsdView extends View {
         stroke.setStrokeWidth(d);
         c.drawLine(0, barH, w, barH, stroke);
 
-        // [ML] chip
+        // Magic Lantern logo + [ML] chip
+        float lx = pad;
+        Bitmap logo = MlAssets.logo(getContext());
+        if (logo != null && logo.getHeight() > 0) {
+            float lh = 14 * d, lw = lh * logo.getWidth() / (float) logo.getHeight();
+            r.set(lx, (barH - lh) / 2f, lx + lw, (barH + lh) / 2f);
+            c.drawBitmap(logo, null, r, bmpPaint);
+            lx += lw + 4 * d;
+        }
         monoBold.setTextSize(9.5f * d);
         float mlW = monoBold.measureText("ML") + 8 * d;
-        r.set(pad, 3 * d, pad + mlW, barH - 3 * d);
+        r.set(lx, 3 * d, lx + mlW, barH - 3 * d);
         fill.setColor(CYAN);
         c.drawRoundRect(r, 2 * d, 2 * d, fill);
         monoBold.setColor(INK);
         float base = barH / 2f - (monoBold.ascent() + monoBold.descent()) / 2f;
-        c.drawText("ML", pad + 4 * d, base, monoBold);
+        c.drawText("ML", lx + 4 * d, base, monoBold);
 
         // Left readout: PASM · QUALITY · PIPELINE
         String qual = edit != null && edit.length > Params.R_QUAL ? Params.Q_LABEL[edit[Params.R_QUAL]] : "JPG";
         String leftInfo = MlConfig.modeCode(sceneMode) + "  " + qual + "  " + MlConfig.pipelineCode(edit);
         mono.setTextSize(9.5f * d);
         mono.setColor(0xDDFFFFFF);
-        float lx = pad + mlW + 7 * d;
+        lx += mlW + 7 * d;
 
         // Right-aligned badges & clock
         float rx = w - pad;
@@ -317,11 +341,21 @@ public class MlOsdView extends View {
         r.set(pad, pad, w - pad, h - pad);
         c.drawRoundRect(r, 4 * d, 4 * d, stroke);
 
-        // Top header strip
+        // Top header strip with subtle Magic Lantern logo
+        float hx = pad + 10 * d;
+        Bitmap logo = MlAssets.logo(getContext());
+        if (logo != null && logo.getHeight() > 0) {
+            float lh = 12 * d, lw = lh * logo.getWidth() / (float) logo.getHeight();
+            r.set(hx, pad + 6 * d, hx + lw, pad + 6 * d + lh);
+            bmpPaint.setAlpha(180);
+            c.drawBitmap(logo, null, r, bmpPaint);
+            bmpPaint.setAlpha(255);
+            hx += lw + 6 * d;
+        }
         monoBold.setTextSize(9 * d);
         monoBold.setColor(0x66FFFFFF);
         String header = cfg.vfStyle == MlConfig.VF_FILM_PEEK ? "M-FILM BACK  ·  S1 PEEK" : "M-FILM BACK  ·  PURE";
-        c.drawText(header, pad + 10 * d, pad + 15 * d, monoBold);
+        c.drawText(header, hx, pad + 15 * d, monoBold);
         if (!clock.isEmpty()) {
             mono.setTextSize(9 * d);
             mono.setColor(0x66FFFFFF);
@@ -346,17 +380,18 @@ public class MlOsdView extends View {
         c.drawRoundRect(r, 2 * d, 2 * d, fill);
 
         float tx = cardL + 12 * d;
-        monoBold.setTextSize(10 * d);
-        monoBold.setColor(accent);
-        c.drawText(FilmRoll.brandCode(recipe), tx, cardT + 26 * d, monoBold);
+        filmTitle.setTextSize(11 * d);
+        filmTitle.setColor(accent);
+        c.drawText(FilmRoll.brandCode(recipe), tx, cardT + 26 * d, filmTitle);
 
         String stockName = recipe != null ? Recipes.displayName(recipe) : "NO FILM";
-        uiBold.setTextSize(17 * d);
-        uiBold.setColor(0xFFFFFFFF);
+        final Paint namePaint = isAscii(stockName) ? filmTitle : uiBold;
+        namePaint.setTextSize((isAscii(stockName) ? 21 : 17) * d);
+        namePaint.setColor(0xFFFFFFFF);
         String fittedName = TextFit.ellipsize(stockName, new TextFit.Width() {
-            public float of(String s, int a, int b) { return uiBold.measureText(s, a, b); }
+            public float of(String s, int a, int b) { return namePaint.measureText(s, a, b); }
         }, cardW - 24 * d);
-        c.drawText(fittedName, tx, cardT + 48 * d, uiBold);
+        c.drawText(fittedName, tx, cardT + 50 * d, namePaint);
 
         String sub = recipe != null ? Recipes.originalName(recipe) : null;
         if (sub == null && recipe != null) sub = recipe.summary();
@@ -493,6 +528,12 @@ public class MlOsdView extends View {
         return TextFit.ellipsize(s, new TextFit.Width() {
             public float of(String str, int a, int b) { return mono.measureText(str, a, b); }
         }, maxW);
+    }
+
+    private static boolean isAscii(String s) {
+        if (s == null) return true;
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) >= 0x80) return false;
+        return true;
     }
 
     private static String pad2(int n) { return n < 10 ? "0" + n : String.valueOf(n % 100); }

@@ -1,0 +1,23 @@
+Magic Lantern & M-Film Asset Attribution
+========================================
+
+1. Magic Lantern Open-Source Assets (GPL-2.0-or-later)
+   Upstream sources:
+   - https://github.com/frantony/magic-lantern (branch: unified)
+     * doc/logo-trans.png -> assets/ml/logo.png & ic_launcher artwork
+     * icons/*.png (17 icons, converted to alpha-tinted RGBA PNGs) -> assets/ml/icons/
+     * data/cropmks/*.bmp & data/cropmks_rle/*.bmp -> assets/ml/cropmks/
+     * src/font-med.in -> compiled into assets/fonts/MagicLanternOSD.ttf
+   - https://github.com/dannephoto/magic-lantern_jip_hop (branch: master)
+     * data/cropmks/2_1.bmp -> assets/ml/cropmks/2_1.bmp
+
+   Copyright (C) 2009 Trammell Hudson & the Magic Lantern contributors.
+   Licensed under the GNU General Public License, version 2 or (at your option) any later version.
+   Compatible with Recipe Lab's GPL-3.0 license.
+
+2. Barlow Condensed Font (SIL Open Font License 1.1)
+   Upstream source:
+   - https://github.com/google/fonts/tree/main/ofl/barlowcondensed
+     * BarlowCondensed-Bold.ttf (ASCII static subset, Copyright 2017 The Barlow Project Authors / Jeremy Tribby)
+       -> assets/fonts/MlBarlowCondensed-Bold.ttf
+     * Full SIL OFL 1.1 text preserved in assets/fonts/Barlow-OFL.txt.

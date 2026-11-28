@@ -46,8 +46,31 @@ class MlConfigTest {
 
     @Test void cropAspectsAndSafeFractions() {
         assertEquals(2.39f, MlConfig.cropAspect(MlConfig.CROP_239), 0.001f);
+        assertEquals(2.0f, MlConfig.cropAspect(MlConfig.CROP_200), 0.001f);
         assertEquals(0.8f, MlConfig.cropAspect(MlConfig.CROP_45), 0.001f);
         assertEquals(0.90f, MlConfig.safeFraction(MlConfig.SAFE_90), 0.001f);
         assertEquals(0.80f, MlConfig.safeFraction(MlConfig.SAFE_80), 0.001f);
+        assertEquals("ml/cropmks/CineSco2.bmp", MlConfig.cropAsset(MlConfig.CROP_239));
+        assertEquals("ml/cropmks/PhiPhoto.bmp", MlConfig.cropAsset(MlConfig.CROP_PHI_PHOTO));
+        assertNull(MlConfig.cropAsset(MlConfig.CROP_OFF));
+        assertNull(MlConfig.cropAsset(MlConfig.CROP_11));
+    }
+
+    @Test void sdCropmarksCycleAndPersist() {
+        MlConfig c = new MlConfig();
+        c.setSdCrops(new String[] { "ANAMORPH.BMP", "custom2.bmp" });
+        // Step backwards from OFF lands on last SD cropmark
+        c.stepCrop(-1);
+        assertEquals("custom2.bmp", c.sdCropFile());
+        assertEquals("custom2", c.currentCropLabel());
+
+        MlConfig restored = MlConfig.decode(c.encode());
+        restored.setSdCrops(new String[] { "ANAMORPH.BMP", "custom2.bmp" });
+        assertEquals("custom2.bmp", restored.sdCropFile());
+
+        // Missing file falls back cleanly to OFF
+        restored.setSdCrops(new String[] { "ANAMORPH.BMP" });
+        assertEquals(MlConfig.CROP_OFF, restored.crop);
+        assertNull(restored.sdCropFile());
     }
 }

@@ -44,9 +44,10 @@ final class DevTools {
     static final int IC_BROWSE = 0, IC_NEW = 1, IC_PANEL = 2, IC_LANGUAGE = 3, IC_RESET = 4, IC_ABOUT = 5, IC_DEV = 6,
             IC_SNAPSHOT = 7, IC_LOCK = 8, IC_SAMPLES = 9, IC_CLOCK = 10, IC_KEYS = 11, IC_REPORT = 12, IC_TRANSFER = 13,
             IC_SYNC = 14, IC_QR = 15, IC_REEL = 16, IC_FINDER = 17, IC_CROP = 18, IC_MASK = 19, IC_GRID = 20,
-            IC_SAFE = 21, IC_INTV = 22, IC_BRACKET = 23, IC_QUALITY = 24, IC_WB = 25, IC_DRO = 26;
+            IC_SAFE = 21, IC_INTV = 22, IC_BRACKET = 23, IC_QUALITY = 24, IC_WB = 25, IC_DRO = 26,
+            IC_TAB_LINK = 27, IC_TAB_SYS = 28;
 
-    private static final int[] TAB_ICONS = { IC_REEL, IC_FINDER, IC_INTV, IC_QUALITY, IC_TRANSFER, IC_DEV };
+    private static final int[] TAB_ICONS = { IC_REEL, IC_FINDER, IC_INTV, IC_QUALITY, IC_TAB_LINK, IC_TAB_SYS };
     private static final int[] FILM_ICONS = { IC_BROWSE, IC_NEW, IC_REEL, IC_LOCK, IC_RESET };
     private static final int[] OVL_ICONS = { IC_FINDER, IC_PANEL, IC_CROP, IC_MASK, IC_GRID, IC_SAFE };
     private static final int[] SHOOT_ICONS = { IC_INTV, IC_CLOCK, IC_SAMPLES, IC_BRACKET };
@@ -242,7 +243,7 @@ final class DevTools {
                 switch (row) {
                     case OVL_VF: return ml != null ? MlConfig.vfLabel(ml.vfStyle) : MlConfig.vfLabel(MlConfig.VF_ML_OSD);
                     case OVL_PANEL: return panelLabel(overlay);
-                    case OVL_CROP: return ml != null ? MlConfig.cropLabel(ml.crop) : Lang.t("value_off");
+                    case OVL_CROP: return ml != null ? ml.currentCropLabel() : Lang.t("value_off");
                     case OVL_MASK: return ml != null ? MlConfig.maskLabel(ml.cropMask) : MlConfig.maskLabel(MlConfig.MASK_DIM);
                     case OVL_GRID: return ml != null ? MlConfig.gridLabel(ml.grid) : Lang.t("value_off");
                     case OVL_SAFE: return ml != null ? MlConfig.safeLabel(ml.safe) : Lang.t("value_off");
@@ -338,6 +339,7 @@ final class DevTools {
             { Lang.t("about_platform"), orShown(platform) },
             { Lang.t("about_source"), "github.com/voxivoid/recipe-lab-sony-pmca" },
             { Lang.t("about_base"), "Based on Recipe Lab by Andre Domingues" },
+            { Lang.t("about_ml"), "Magic Lantern (GPLv2+) · Barlow (OFL 1.1)" },
         };
     }
 

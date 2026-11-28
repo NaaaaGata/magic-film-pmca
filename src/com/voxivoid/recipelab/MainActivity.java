@@ -428,6 +428,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         super.onResume();
         load();
         reloadCustoms();                                         // the card may have been edited over USB, or swapped
+        mlConfig.setSdCrops(MlBmp.listSdCropmarks(cardRoot()));
         int last = library.indexOfCustom(prefs.getString("customRecipe", null));
         if (last >= 0) recipe = last;
         lastPreviewLog = ""; origFlat = null;
@@ -854,6 +855,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     // ------------------------------------------------------------ app menu (MENU hold), developer menu under it, and the sample run
     private void openMenu(int level) {
         if (running || intvRunning || aebRunning) return;
+        mlConfig.setSdCrops(MlBmp.listSdCropmarks(cardRoot()));
         menuOpen = true; menuLevel = level; menuPage = PAGE_ROWS; menuSel = 0; renderMenu();
     }
 
@@ -2338,7 +2340,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         String now = CardLog.now();
         String clock = now.length() >= 16 ? now.substring(11, 16) : "";
         boolean curtain = overlay != OV_BROWSER && mlConfig.filmCurtain(s1Held);
-        mlOsd.setState(overlay, overlay == OV_BROWSER, s1Held, mlConfig, filmRoll, lastMode, r, edit,
+        mlOsd.setState(overlay, overlay == OV_BROWSER, s1Held, mlConfig, filmRoll, cardRoot(), lastMode, r, edit,
                 dirty, edited(), intvRunning, intvShot, aebRunning, clock);
         picker.setVisibility(overlay == OV_BROWSER ? View.VISIBLE : View.GONE);
         if (overlay == OV_BROWSER) { panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); picker.set(recipe, browserCol, browserGroup, favs, library, cardDir != null); return; }
@@ -2350,7 +2352,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             String original = Recipes.originalName(r);            // a translated name keeps the canonical one under it
             nameOriginal.setText(original == null ? "" : original);
             nameOriginal.setVisibility(original == null ? View.GONE : View.VISIBLE);
-            count.setText(Favorites.wheelCount(wheelGroup, recipe, favs, library));
+            String wheelTxt = Favorites.wheelCount(wheelGroup, recipe, favs, library);
+            count.setTypeface(isAscii(wheelTxt) ? MlAssets.osdFont(this) : UiFont.of(this, Lang.current()));
+            count.setText(wheelTxt);
             tag.setText(Lang.t("tag_jpeg_only"));                    // a Picture Effect: the camera drops it under RAW
             tag.setTextColor(ACCENT);
             tag.setVisibility(edit[R_PE] != 0 ? View.VISIBLE : View.GONE);
@@ -2384,7 +2388,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 chipLabel[i].setTextColor(foc ? INK : sel ? ACCENT : DIM);
                 chipValue[i].setTextColor(foc ? INK : ch ? ACCENT : WHITE);
                 String val = Params.fmt(i, edit[i], edit);
-                chipValue[i].setTypeface(isAscii(val) ? Typeface.MONOSPACE : uiTf, Typeface.BOLD);
+                chipValue[i].setTypeface(isAscii(val) ? MlAssets.osdFont(this) : uiTf, Typeface.BOLD);
                 chipValue[i].setText(val);
             }
             if (row == 0) chipScroll.post(new Runnable() { public void run() { chipScroll.smoothScrollTo(0, 0); } });

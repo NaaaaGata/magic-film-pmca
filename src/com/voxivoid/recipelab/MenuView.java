@@ -1,7 +1,10 @@
 package com.voxivoid.recipelab;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.LightingColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -44,7 +47,11 @@ public class MenuView extends View {
     private DevTools.TransferPage transfer;
     private final Paint chip = new Paint(Paint.ANTI_ALIAS_FLAG), chipText = new Paint(Paint.ANTI_ALIAS_FLAG),
             card = new Paint(Paint.ANTI_ALIAS_FLAG), cardEdge = new Paint(Paint.ANTI_ALIAS_FLAG), big = new Paint(Paint.ANTI_ALIAS_FLAG),
-            label = new Paint(Paint.ANTI_ALIAS_FLAG), body = new Paint(Paint.ANTI_ALIAS_FLAG), foot = new Paint(Paint.ANTI_ALIAS_FLAG);
+            label = new Paint(Paint.ANTI_ALIAS_FLAG), body = new Paint(Paint.ANTI_ALIAS_FLAG), foot = new Paint(Paint.ANTI_ALIAS_FLAG),
+            bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG),
+            logoPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final ColorFilter accentTint = new LightingColorFilter(0, ACCENT), inkTint = new LightingColorFilter(0, INK);
+    private final RectF iconDst = new RectF();
     private final String[] wrapped = new String[3];
     private static final int READY_GREEN = 0xFF22C55E, ERROR_RED = 0xFFEF4444, ERROR_TEXT = 0xFFFF8A7A;
 
@@ -66,7 +73,8 @@ public class MenuView extends View {
         chipText.setTextSize(9.5f * d); chipText.setFakeBoldText(true);
         card.setColor(0x14FFFFFF);
         cardEdge.setStyle(Paint.Style.STROKE); cardEdge.setStrokeWidth(d); cardEdge.setColor(0x5538BDF8);
-        big.setFakeBoldText(true); big.setTypeface(Typeface.MONOSPACE);
+        big.setFakeBoldText(true); big.setTypeface(MlAssets.osdFont(c));
+        head.setTypeface(MlAssets.osdFont(c));
         label.setTextSize(9 * d); label.setColor(0x99FFFFFF);
         body.setTextSize(11 * d);
         foot.setTextSize(9.5f * d);
@@ -142,8 +150,17 @@ public class MenuView extends View {
             return;
         }
 
-        // Header
-        c.drawText(title, pad, pad + 6 * d, head);
+        // Header with genuine Magic Lantern logo
+        Bitmap logo = MlAssets.logo(getContext());
+        float titleX = pad;
+        if (logo != null && logo.getHeight() > 0) {
+            float lh = 13 * d;
+            float lw = lh * logo.getWidth() / (float) logo.getHeight();
+            iconDst.set(pad, pad - 4 * d, pad + lw, pad - 4 * d + lh);
+            c.drawBitmap(logo, null, iconDst, logoPaint);
+            titleX = pad + lw + 6 * d;
+        }
+        c.drawText(title, titleX, pad + 6 * d, head);
         if (tabbed && tabNames.length > 0) {
             float tabTop = pad + 13 * d, tabH = 22 * d;
             drawTabs(c, pad, tabTop, w - 2 * pad, tabH);
@@ -164,6 +181,14 @@ public class MenuView extends View {
                 c.drawText(labels[i], pad, y + 13 * d, key);
                 c.drawText(details[i], pad + kc, y + 13 * d, small);
             }
+            if (logo != null && logo.getHeight() > 0 && labels.length <= 8) {
+                float lh = Math.min(48 * d, bottom - top - 8 * d);
+                float lw = lh * logo.getWidth() / (float) logo.getHeight();
+                iconDst.set(w - pad - lw, bottom - lh - 4 * d, w - pad, bottom - 4 * d);
+                logoPaint.setAlpha(210);
+                c.drawBitmap(logo, null, iconDst, logoPaint);
+                logoPaint.setAlpha(255);
+            }
         } else {
             for (int i = first; i < Math.min(n, first + visible); i++, y += rh) {
                 boolean on = i == selected;
@@ -183,8 +208,7 @@ public class MenuView extends View {
                     tx += 12 * d;
                 }
                 if (icons != null && i < icons.length) {
-                    glyph.setColor(on ? INK : ACCENT);
-                    drawIcon(c, icons[i], tx + 8 * d, y + rh / 2f - 1.5f * d, 6.5f * d);
+                    drawMenuIcon(c, icons[i], tx + 8 * d, y + rh / 2f - 1.5f * d, 6.5f * d, on);
                     tx += 23 * d;
                 }
                 float valW = 0;
@@ -224,8 +248,7 @@ public class MenuView extends View {
             float contentW = iconS * 2 + 4 * d + labelW;
             float cx0 = tx + Math.max(4 * d, (tw - contentW) / 2f);
             if (i < tabIcons.length) {
-                glyph.setColor(on ? INK : ACCENT);
-                drawIcon(c, tabIcons[i], cx0 + iconS, y + h / 2f, iconS);
+                drawMenuIcon(c, tabIcons[i], cx0 + iconS, y + h / 2f, iconS, on);
             }
             tabText.setColor(on ? INK : 0xCCFFFFFF);
             float base = y + h / 2f - (tabText.ascent() + tabText.descent()) / 2f;
@@ -236,8 +259,9 @@ public class MenuView extends View {
 
     private void drawTransfer(Canvas c, DevTools.TransferPage p, float w, float pad, float top, float legTop) {
         float inner = w - 2 * pad;
-        glyph.setColor(ACCENT);
-        drawIcon(c, DevTools.IC_TRANSFER, pad + 6 * d, pad + 3.5f * d, 5.5f * d);
+        Bitmap bm = MlAssets.icon(getContext(), DevTools.IC_TRANSFER);
+        if (bm != null) drawMenuIcon(c, DevTools.IC_TRANSFER, pad + 6 * d, pad + 3.5f * d, 5.5f * d, false);
+        else { glyph.setColor(ACCENT); drawIcon(c, DevTools.IC_TRANSFER, pad + 6 * d, pad + 3.5f * d, 5.5f * d); }
         int chipFill = p.tone == DevTools.TransferPage.READY ? READY_GREEN : p.tone == DevTools.TransferPage.ERROR ? ERROR_RED : 0x33FFFFFF;
         int chipInk = p.tone == DevTools.TransferPage.READY ? INK : 0xFFFFFFFF;
         float chipW = chipText.measureText(p.chip) + 22 * d, chipR = w - pad, chipL = chipR - chipW;
@@ -312,6 +336,21 @@ public class MenuView extends View {
         triangle(c, rx, cy, rx - a, cy - a, rx - a, cy + a);
         c.drawText(text, lx + a + gap + tw / 2, cy - (value.ascent() + value.descent()) / 2f, value);
         return right - lx + 4 * d;
+    }
+
+    private void drawMenuIcon(Canvas c, int icon, float cx, float cy, float s, boolean dark) {
+        Bitmap bm = MlAssets.icon(getContext(), icon);
+        if (bm != null && bm.getWidth() > 0 && bm.getHeight() > 0) {
+            float maxW = s * 2.7f, maxH = s * 2.3f;
+            float sc = Math.min(maxW / bm.getWidth(), maxH / bm.getHeight());
+            float iw = bm.getWidth() * sc, ih = bm.getHeight() * sc;
+            iconDst.set(cx - iw / 2f, cy - ih / 2f, cx + iw / 2f, cy + ih / 2f);
+            bmpPaint.setColorFilter(dark ? inkTint : accentTint);
+            c.drawBitmap(bm, null, iconDst, bmpPaint);
+            return;
+        }
+        glyph.setColor(dark ? INK : ACCENT);
+        drawIcon(c, icon, cx, cy, s);
     }
 
     private void drawIcon(Canvas c, int icon, float cx, float cy, float s) {

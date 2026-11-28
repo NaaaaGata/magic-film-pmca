@@ -239,7 +239,7 @@ class DevToolsTest {
     // ---- About
     @Test void aboutShowsVersionCameraFirmwarePlatformSourceAndAttributionWithoutSponsorAsk() {
         String[][] a = DevTools.about("9.8.7", null, "3.21", "");
-        assertEquals(6, a.length);
+        assertEquals(7, a.length);
         assertEquals("version", a[0][0]); assertEquals("9.8.7", a[0][1]);
         assertEquals("camera", a[1][0]); assertEquals("unknown", a[1][1], "no model from the camera");
         assertEquals("firmware", a[2][0]); assertEquals("3.21", a[2][1]);
@@ -247,6 +247,8 @@ class DevToolsTest {
         assertEquals("source", a[4][0]);
         assertEquals("attribution", a[5][0]);
         assertTrue(a[5][1].contains("Recipe Lab"));
+        assertEquals("assets", a[6][0]);
+        assertTrue(a[6][1].contains("Magic Lantern"));
         assertEquals("unknown", DevTools.about(null, null, null, null)[2][1], "no firmware from the camera");
         assertEquals("ILCE-6000", DevTools.about(null, "ILCE-6000", null, "2.4")[1][1]);
     }
