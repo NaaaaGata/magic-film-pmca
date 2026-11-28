@@ -148,11 +148,11 @@ class FavoritesTest {
         assertEquals(2, Favorites.groupCount(Favorites.GROUP, f, LIB));
         assertEquals(Recipes.GROUP_COUNT[0], Favorites.groupCount(0, f, LIB));
         assertEquals(indexOf("Acros"), Favorites.recipeAt(Favorites.GROUP, 1, f, LIB));
-        assertEquals(Recipes.GROUP_START[3] + 2, Favorites.recipeAt(3, 2, f, LIB));
+        assertEquals(Recipes.GROUP_START[2] + 2, Favorites.recipeAt(2, 2, f, LIB));
         assertEquals(1, Favorites.positionIn(Favorites.GROUP, indexOf("Acros"), f, LIB));
         assertEquals(-1, Favorites.positionIn(Favorites.GROUP, indexOf("Provia"), f, LIB));
-        assertEquals(2, Favorites.positionIn(3, Recipes.GROUP_START[3] + 2, f, LIB));
-        assertEquals(-1, Favorites.positionIn(3, Recipes.GROUP_START[0], f, LIB), "a recipe of another brand");
+        assertEquals(2, Favorites.positionIn(2, Recipes.GROUP_START[2] + 2, f, LIB));
+        assertEquals(-1, Favorites.positionIn(2, Recipes.GROUP_START[0], f, LIB), "a recipe of another brand");
     }
 
     @Test void theCustomGroupListsTheCustomRecipesAToZ() {
@@ -327,7 +327,7 @@ class FavoritesTest {
         for (int g = 0; g < Recipes.GROUPS.length; g++) assertEquals(g, Favorites.wheelGroup(Favorites.wheelKey(g)));
         for (int g : new int[] { Favorites.ALL, Favorites.GROUP, Favorites.CUSTOM })
             assertEquals(g, Favorites.wheelGroup(Favorites.wheelKey(g)));
-        assertEquals("Sony", Favorites.wheelKey(0));
+        assertEquals("Kodak", Favorites.wheelKey(0));
         assertEquals(Favorites.ALL, Favorites.wheelGroup(null), "nothing stored: everything, as before");
         assertEquals(Favorites.ALL, Favorites.wheelGroup("A brand long gone"));
     }

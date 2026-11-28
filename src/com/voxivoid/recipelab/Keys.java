@@ -22,7 +22,7 @@ final class Keys {
     /** the other rotary codes in ScalarInput: DIAL_2, and DIAL_3, whose clockwise code is the higher one */
     static final int K_DIAL2_CW = 528, K_DIAL2_CCW = 529, K_DIAL3_CW = 635, K_DIAL3_CCW = 634;
     /** the absolute-position codes of the wheel and the top dial: what the key probe asks about, not what a turn sends */
-    static final int K_WHEEL_STATUS = 521, K_DIAL_STATUS = 524;
+    static final int K_WHEEL_STATUS = 521, K_DIAL_STATUS = 524, K_MODE_DIAL = 572;
     /** the AF/MF–AEL lever of the A7 II bodies, in both of Sony's spellings: probed and logged, not bound (A7S II, #48) */
     static final int K_AEL_LEVER = 589, K_AEL_AFMF = 638;
 
@@ -38,7 +38,7 @@ final class Keys {
             case K_ZOOM_T: return "ZOOM_T"; case K_ZOOM_W: return "ZOOM_W"; case 533: return "AFMF";
             case K_WHEEL_STATUS: return "WHEEL"; case K_DIAL_STATUS: return "DIAL";
             case K_AEL_LEVER: return "AEL_LEVER"; case K_AEL_AFMF: return "AEL_AFMF"; case 588: return "CUSTOM";
-            case 623: return "C2"; case 659: return "C3"; case 572: return "MODE_DIAL"; case 519: return "FINDER";
+            case 623: return "C2"; case 659: return "C3"; case K_MODE_DIAL: return "MODE_DIAL"; case 519: return "FINDER";
             case 530: return "LENS"; case 591: return "UP_RIGHT"; case 592: return "DOWN_RIGHT"; case 593: return "UP_LEFT"; case 594: return "DOWN_LEFT";
             default: return "";
         }
@@ -71,6 +71,9 @@ final class Keys {
     /** trash on bodies that have one, or the second soft key that stands for it on the NEX bodies and possibly the A5000 */
     static boolean isTrash(int scan) { return scan == K_DELETE || scan == K_SK2; }
     static boolean isMenu(int scan) { return scan == K_MENU || scan == K_SK1; }
+    static boolean isUpperDial(int scan) {
+        return scan == K_DIAL_CW || scan == K_DIAL_CCW || scan == K_DIAL2_CW || scan == K_DIAL2_CCW;
+    }
 
     // ------------------------------------------------------------ press / hold
     /** how long a key is held before its hold action fires instead of its press */

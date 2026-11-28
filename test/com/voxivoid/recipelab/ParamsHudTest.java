@@ -11,13 +11,13 @@ class ParamsHudTest {
 
     @Test void theMetaLineIsEmptyWhenTheChipsSayItAll() {
         int[] cur = factoryRows();
-        for (String r : new String[] { "Kodak Portra 400", "Velvia", "Kodak Vision3 500T (daylight)", "Sony SH (soft high-key)" })
+        for (String r : new String[] { "Kodak Portra 400", "Velvia", "Cinestill 800T", "Polaroid / Instax" })
             assertEquals("", metaLine(staged(recipe(r), cur, Q_FINE), null), r);
     }
 
     @Test void theMetaLineWarnsOfAnEffectRawWouldDrop() {
         int[] cur = factoryRows(); cur[R_QUAL] = Q_RAW;
-        int[] e = staged(recipe("GR Retro"), cur, Q_RAW);
+        int[] e = staged(recipe("Polaroid / Instax"), cur, Q_RAW);
         assertEquals("", metaLine(e, null), "the recipe switches to JPEG on its own");
         e[R_QUAL] = Q_RAW;   // the user forced RAW back on
         assertEquals("RAW is on: effect ignored", metaLine(e, null));
@@ -35,11 +35,11 @@ class ParamsHudTest {
         int i = indexOf("Kodak Portra 400");
         int[] e = staged(Recipes.ALL[i], cur, Q_FINE);
         String pos = Recipes.position(i);
-        assertEquals("Kodak Portra 400   " + (i + 1) + " / 89   · preview", miniLine(Recipes.ALL[i], pos, cur, e, true), "counted as the panel counts");
-        assertEquals("Kodak Portra 400   " + (i + 1) + " / 89   · active", miniLine(Recipes.ALL[i], pos, cur, e, false));
-        i = indexOf("GR Retro"); cur[R_QUAL] = Q_RAW;
+        assertEquals("Kodak Portra 400   " + (i + 1) + " / 20   · preview", miniLine(Recipes.ALL[i], pos, cur, e, true), "counted as the panel counts");
+        assertEquals("Kodak Portra 400   " + (i + 1) + " / 20   · active", miniLine(Recipes.ALL[i], pos, cur, e, false));
+        i = indexOf("Polaroid / Instax"); cur[R_QUAL] = Q_RAW;
         e = staged(Recipes.ALL[i], cur, Q_RAW);
-        assertEquals("JPEG only  GR Retro   " + (i + 1) + " / 89   · preview   · quality → JPG Fine", miniLine(Recipes.ALL[i], Recipes.position(i), cur, e, true));
+        assertEquals("JPEG only  Polaroid / Instax   " + (i + 1) + " / 20   · preview   · quality → JPG Fine", miniLine(Recipes.ALL[i], Recipes.position(i), cur, e, true));
     }
 
     @Test void miniPillOfACustomRecipe() {
@@ -50,7 +50,7 @@ class ParamsHudTest {
 
     @Test void qualityPromptExplainsWhyTheQualityMoves() {
         int[] cur = factoryRows(); cur[R_QUAL] = Q_RAW;
-        int[] e = staged(recipe("GR Retro"), cur, Q_RAW);
+        int[] e = staged(recipe("Polaroid / Instax"), cur, Q_RAW);
         assertArrayEquals(new String[] { "Quality: RAW  →  JPG Fine", "JPEG is needed to apply this recipe." }, qualityPrompt(cur, e));
         e = cur.clone(); e[R_QUAL] = Q_RAWJPG;
         assertArrayEquals(new String[] { "Quality: RAW  →  RAW+JPG", "RAW alone keeps no JPEG to carry the look." }, qualityPrompt(cur, e));

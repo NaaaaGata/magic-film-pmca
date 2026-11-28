@@ -54,6 +54,7 @@ UNITS=(
   src/com/voxivoid/recipelab/Library.java
   src/com/voxivoid/recipelab/NameEntry.java
   src/com/voxivoid/recipelab/FilmRoll.java
+  src/com/voxivoid/recipelab/ExposureState.java
   src/com/voxivoid/recipelab/MlBmp.java
   src/com/voxivoid/recipelab/MlConfig.java
   src/com/voxivoid/recipelab/DevTools.java

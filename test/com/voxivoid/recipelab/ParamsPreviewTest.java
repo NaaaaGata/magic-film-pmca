@@ -12,11 +12,15 @@ import org.junit.jupiter.api.Test;
 class ParamsPreviewTest {
 
     private static Map<String, String> previewOf(String recipe, int baseQuality) {
-        return preview(staged(Fixtures.recipe(recipe), factoryRows(), baseQuality));
+        return previewOf(Fixtures.recipe(recipe), baseQuality);
+    }
+
+    private static Map<String, String> previewOf(Recipes.Recipe recipe, int baseQuality) {
+        return preview(staged(recipe, factoryRows(), baseQuality));
     }
 
     @Test void factoryLook() {
-        Map<String, String> p = previewOf("FACTORY (ST)", Q_FINE);
+        Map<String, String> p = previewOf(Recipes.FACTORY_LOOK, Q_FINE);
         assertEquals("standard", p.get("color-mode"));
         assertEquals("0", p.get("saturation"));
         assertEquals("0", p.get("contrast"));
@@ -37,17 +41,17 @@ class ParamsPreviewTest {
     }
 
     @Test void keysAreSetInAStableOrder() {
-        Map<String, String> p = previewOf("FACTORY (ST)", Q_FINE);
+        Map<String, String> p = previewOf(Recipes.FACTORY_LOOK, Q_FINE);
         assertEquals("color-mode", new ArrayList<String>(p.keySet()).get(0));
         assertEquals("dro-mode", new ArrayList<String>(p.keySet()).get(p.size() - 1));
     }
 
     @Test void creativeStyleAndAdjustments() {
-        Map<String, String> p = previewOf("Sony FL (film-like)", Q_FINE);
-        assertEquals("neutral", p.get("color-mode"));
-        assertEquals("-3", p.get("saturation"));
+        Map<String, String> p = previewOf("Kodak Portra 400", Q_FINE);
+        assertEquals("portrait", p.get("color-mode"));
+        assertEquals("-1", p.get("saturation"));
         assertEquals("-1", p.get("contrast"));
-        assertEquals("1", p.get("light-balance-for-white-balance"));
+        assertEquals("3", p.get("light-balance-for-white-balance"));
     }
 
     @Test void theAdjustmentsAreClampedToTheMenuRange() {
@@ -68,15 +72,15 @@ class ParamsPreviewTest {
     }
 
     @Test void colourTemperatureWhiteBalance() {
-        Map<String, String> p = previewOf("Acros +Ye (yellow filter)", Q_FINE);
+        Map<String, String> p = previewOf("Cinestill 800T", Q_FINE);
         assertEquals("color-temp", p.get("whitebalance"));
-        assertEquals("4000", p.get("color-temperture-white-balance"));
-        assertEquals("mono", p.get("color-mode"));
+        assertEquals("3200", p.get("color-temperture-white-balance"));
+        assertEquals("neutral", p.get("color-mode"));
     }
 
     @Test void greenMagentaIsSentMagentaPositive() {
-        Map<String, String> p = previewOf("Acros +G (green filter)", Q_FINE);
-        assertEquals("-4", p.get("color-compensation-for-white-balance"));
+        Map<String, String> p = previewOf("Kodak Portra 400", Q_FINE);
+        assertEquals("-1", p.get("color-compensation-for-white-balance"));
         p = previewOf("Cinestill 50D (Blue Velvet)", Q_FINE);
         assertEquals("-1", p.get("light-balance-for-white-balance"), "B1 is amber -1");
     }
@@ -87,13 +91,14 @@ class ParamsPreviewTest {
     }
 
     @Test void pictureEffectWithItsSubParameter() {
-        Map<String, String> p = previewOf("Sony SH (soft high-key)", Q_FINE);
+        Recipes.Recipe sh = new Recipes.Recipe(0, "HighKey", Recipes.LIGHT, -2, -2, 0, Params.WB_AUTO, 0, 1, 0, Recipes.PE_HIGHKEY, 3, 6);
+        Map<String, String> p = previewOf(sh, Q_FINE);
         assertEquals("soft-high-key", p.get("picture-effect"));
         assertEquals("blue", p.get("pe-soft-high-key-effect"));
         assertEquals("3", p.get("exposure-compensation"));
-        int[] e = staged(recipe("Sony SH (soft high-key)"), factoryRows(), Q_FINE); e[R_SUB] = 2;   // no recipe uses a non-zero sub today
+        int[] e = staged(sh, factoryRows(), Q_FINE); e[R_SUB] = 2;
         assertEquals("green", preview(e).get("pe-soft-high-key-effect"));
-        p = previewOf("GR Retro", Q_FINE);
+        p = previewOf("Polaroid / Instax", Q_FINE);
         assertEquals("retro-photo", p.get("picture-effect"));
         assertFalse(p.containsKey("pe-soft-high-key-effect"));
         assertEquals("standard", p.get("color-mode"), "the style is still sent; the camera ignores it under an effect");
@@ -119,7 +124,7 @@ class ParamsPreviewTest {
     }
 
     @Test void droLevelsAndOff() {
-        Map<String, String> p = previewOf("Eterna", Q_FINE);
+        Map<String, String> p = previewOf(new Recipes.Recipe(0, "DRO3", Recipes.NEUTRAL, -3, -2, -1, Params.WB_AUTO, 0, 0, 0, 0, -1, 3), Q_FINE);
         assertEquals("on", p.get("dro-mode"));
         assertEquals("3", p.get("dro-level"));
         int[] e = factoryRows(); e[R_DRO] = Recipes.DRO_OFF;

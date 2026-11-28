@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 class RecipesTest {
 
     @Test void hasTheDocumentedNumberOfRecipes() {
-        assertEquals(89, Recipes.ALL.length,
-                "README.md, CLAUDE.md, docs/DEVELOPMENT.md and docs/FAQ.md quote the recipe count -- update them together with this number");
+        assertEquals(20, Recipes.ALL.length,
+                "Curated film stock list keeps 20 iconic films");
     }
 
     @Test void namesArePresentAndUnique() {
@@ -45,17 +45,19 @@ class RecipesTest {
         }
         assertEquals(Recipes.LISTED, total, "every recipe is listed");
         assertEquals(Recipes.ALL.length, Recipes.LISTED);
-        assertEquals(Recipes.FACTORY, Recipes.GROUP_START[Recipes.ALL[Recipes.FACTORY].group], "Sony's list starts on the factory look");
+        assertEquals(Recipes.FACTORY, Recipes.GROUP_START[Recipes.ALL[Recipes.FACTORY].group], "Kodak starts on the first curated film");
     }
 
     @Test void theFirstRecipeIsTheFactoryLook() {
-        Recipes.Recipe f = Recipes.ALL[Recipes.FACTORY];   // what Reset settings stores
-        assertTrue(f.name.startsWith("FACTORY"), f.name);
+        Recipes.Recipe f = Recipes.FACTORY_LOOK;   // what Reset settings stores
+        assertTrue(f.name.startsWith("Factory"), f.name);
         assertEquals(Recipes.STD, f.style);
         assertEquals(0, f.sat); assertEquals(0, f.con); assertEquals(0, f.sharp);
         assertEquals(Params.WB_AUTO, f.wbMode); assertEquals(0, f.ab); assertEquals(0, f.gm);
         assertEquals(0, f.pe); assertEquals(0, f.ev); assertEquals(Recipes.DRO_AUTO, f.dro); assertEquals(0, f.sub);
         assertFalse(f.isEffect());
+        assertEquals("Kodak Portra 400", Recipes.ALL[Recipes.FACTORY].name);
+        assertEquals(400, Recipes.ALL[Recipes.FACTORY].iso);
     }
 
     @Test void everyValueFitsItsRow() {
@@ -188,38 +190,31 @@ class RecipesTest {
 
     @Test void isEffectMeansAPictureEffectIsOn() {
         assertFalse(recipe("Velvia").isEffect());
-        assertTrue(recipe("GR Retro").isEffect());
-        assertTrue(recipe("Sony SH (soft high-key)").isEffect());
+        assertTrue(recipe("Polaroid / Instax").isEffect());
     }
 
     @Test void summaryReadsLikeTheBrowserLine() {
-        assertEquals("Standard  0/0", Recipes.ALL[0].summary());
-        assertEquals("Neutral  -3/-1  A1", recipe("Sony FL (film-like)").summary());
+        assertEquals("Standard  0/0", Recipes.FACTORY_LOOK.summary());
+        assertEquals("Portrait  -1/-1  +0.7  A3  G1", Recipes.ALL[0].summary());
         assertEquals("Vivid  +3/+2", recipe("Velvia").summary());
-        assertEquals("B&W  0/+1  4000K", recipe("Acros +Ye (yellow filter)").summary());
-        assertEquals("B&W  0/+1  5600K  G4", recipe("Acros +G (green filter)").summary());
         assertEquals("Standard  -2/-1  5500K  B1  M1", recipe("Cinestill 50D (Blue Velvet)").summary());
-        assertEquals("Neutral  -3/-2  -0.3  DRO Lv3", recipe("Eterna").summary());
-        assertEquals("Neutral  -2/-2  DRO Lv5", recipe("Rec709 Video (flat-ish)").summary());
+        assertEquals("Neutral  0/0  +0.3  3200K  M1", recipe("Cinestill 800T").summary());
         assertEquals("Portrait  -1/-1  +0.7  A3  G1", recipe("Kodak Portra 400").summary());
-        assertEquals("Neutral  -1/0  +0.3  DRO Lv3  3200K", recipe("Kodak Vision3 500T (daylight)").summary());
     }
 
     @Test void summaryOfAnEffectNamesTheEffectAndItsSubParameter() {
-        assertEquals("High-key blue  +1.0  A1", recipe("Sony SH (soft high-key)").summary());
-        assertEquals("Retro  A3  M1", recipe("GR Retro").summary());
-        assertEquals("HC mono  2500K", recipe("Acros +R (red filter)").summary());
+        assertEquals("Retro  +0.3  A1  M2", recipe("Polaroid / Instax").summary());
     }
 
     @Test void nextWrapsOverTheWholeListFactoryLookIncluded() {
         int last = Recipes.ALL.length - 1;
         assertEquals(2, Recipes.next(1, +1));
-        assertEquals(Recipes.FACTORY, Recipes.next(last, +1), "wraps past the end onto the factory look, a recipe like the others");
+        assertEquals(Recipes.FACTORY, Recipes.next(last, +1), "wraps past the end onto the first film");
         assertEquals(last, Recipes.next(Recipes.FACTORY, -1), "and back the other way");
         assertEquals(1, Recipes.next(Recipes.FACTORY, +1));
-        int sony = Recipes.ALL[Recipes.FACTORY].group, n = Recipes.GROUP_COUNT[sony];
+        int firstGroup = Recipes.ALL[Recipes.FACTORY].group, n = Recipes.GROUP_COUNT[firstGroup];
         assertEquals(1, Recipes.nextInGroup(Recipes.FACTORY, +1));
-        assertEquals(n - 1, Recipes.nextInGroup(Recipes.FACTORY, -1), "the factory look is the first of Sony's list");
+        assertEquals(n - 1, Recipes.nextInGroup(Recipes.FACTORY, -1), "Kodak starts on Portra 400");
     }
 
     @Test void oneTurnOfTheWheelVisitsEveryRecipeOnce() {
@@ -231,16 +226,16 @@ class RecipesTest {
     }
 
     @Test void thePanelCountsTheWholeList() {
-        assertEquals("1 / 89", Recipes.position(Recipes.FACTORY));
-        assertEquals("2 / 89", Recipes.position(1));
-        assertEquals("89 / 89", Recipes.position(Recipes.ALL.length - 1));
+        assertEquals("1 / 20", Recipes.position(Recipes.FACTORY));
+        assertEquals("2 / 20", Recipes.position(1));
+        assertEquals("20 / 20", Recipes.position(Recipes.ALL.length - 1));
     }
 
     @Test void nextGroupStartLandsOnTheFirstRecipeOfTheNeighbouringBrand() {
-        int sony = 0, lastBrand = Recipes.GROUPS.length - 1;
-        assertEquals(Recipes.GROUP_START[1], Recipes.nextGroupStart(Recipes.GROUP_START[sony] + 3, +1));
-        assertEquals(Recipes.GROUP_START[lastBrand], Recipes.nextGroupStart(sony, -1));
-        assertEquals(Recipes.FACTORY, Recipes.nextGroupStart(Recipes.GROUP_START[lastBrand] + 1, +1), "Sony's first recipe, the factory look");
+        int firstBrand = 0, lastBrand = Recipes.GROUPS.length - 1;
+        assertEquals(Recipes.GROUP_START[1], Recipes.nextGroupStart(Recipes.GROUP_START[firstBrand] + 3, +1));
+        assertEquals(Recipes.GROUP_START[lastBrand], Recipes.nextGroupStart(firstBrand, -1));
+        assertEquals(Recipes.FACTORY, Recipes.nextGroupStart(Recipes.GROUP_START[lastBrand] + 1, +1));
     }
 
     @Test void nextInGroupWrapsInsideTheBrand() {
@@ -248,10 +243,10 @@ class RecipesTest {
         assertEquals(start + 1, Recipes.nextInGroup(start, +1));
         assertEquals(start, Recipes.nextInGroup(start + n - 1, +1));
         assertEquals(start + n - 1, Recipes.nextInGroup(start, -1));
-        int solo = indexOf("Hasselblad HNCS Natural");
-        assertEquals(1, Recipes.GROUP_COUNT[Recipes.ALL[solo].group]);
-        assertEquals(solo, Recipes.nextInGroup(solo, +1));
-        assertEquals(solo, Recipes.nextInGroup(solo, -1));
+        int pair = indexOf("Cinestill 800T");
+        assertEquals(2, Recipes.GROUP_COUNT[Recipes.ALL[pair].group]);
+        assertEquals(pair + 1, Recipes.nextInGroup(pair, +1));
+        assertEquals(pair + 1, Recipes.nextInGroup(pair, -1));
     }
 
     @Test void everySubValueIsOneTheCameraLists() {

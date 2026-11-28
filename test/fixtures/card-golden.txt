@@ -4,95 +4,26 @@
 #   DRO, exposure and picture profile setting)
 # layout|shape,profile,effect|headerTop,nameTop,rowHeight,labelSize,valueTop,valueSize,scanTop|qr|scan band|name|groups|cells
 #   each rectangle left,top,right,bottom; a list of them separated by ';'
-cells|AQAAAwMDAAcHDwYAAENhcmQ|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQADAwMDAAcHDwYAAENhcmQ|Creative Style=Portrait|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQACAwMDAAcHDwYAAENhcmQ|Creative Style=Neutral|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQABAwMDAAcHDwYAAENhcmQ|Creative Style=Vivid|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQABBQQDAAcHDwYAAENhcmQ|Creative Style=Vivid|Saturation=+2|Contrast=+1|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQACAAIDAAgHDwYAAENhcmQ|Creative Style=Neutral|Saturation=-3|Contrast=-1|Sharpness=0|White balance=Auto A1|Exposure=0 EV|DRO=Auto
-cells|AQACAAADAAcGDwYAAENhcmQ|Creative Style=Neutral|Saturation=-3|Contrast=-3|Sharpness=0|White balance=Auto M1|Exposure=0 EV|DRO=Auto
-cells|AQAIAQEDAAgHEgYFAENhcmQ|Picture Effect=Soft high-key · Blue|White balance=Auto A1|Exposure=+1.0 EV
-cells|AQAABAMDAAcHDwYAAENhcmQ|Creative Style=Standard|Saturation=+1|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQABBgUDAAcHDwYAAENhcmQ|Creative Style=Vivid|Saturation=+3|Contrast=+2|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQADAwIDAAgHEAYAAENhcmQ|Creative Style=Portrait|Saturation=0|Contrast=-1|Sharpness=0|White balance=Auto A1|Exposure=+0.3 EV|DRO=Auto
-cells|AQAAAgUDAAoIDgYAAENhcmQ|Creative Style=Standard|Saturation=-1|Contrast=+2|Sharpness=0|White balance=Auto A3 G1|Exposure=-0.3 EV|DRO=Auto
-cells|AQAAAAYEAAYIDwYAAENhcmQ|Creative Style=Standard|Saturation=-3|Contrast=+3|Sharpness=+1|White balance=Auto B1 G1|Exposure=0 EV|DRO=Auto
-cells|AQAABAMDAAoHDwYAAENhcmQ|Creative Style=Standard|Saturation=+1|Contrast=0|Sharpness=0|White balance=Auto A3|Exposure=0 EV|DRO=Auto
-cells|AQAAAwQDAAcHDwYAAENhcmQ|Creative Style=Standard|Saturation=0|Contrast=+1|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQADAQIDAAcHDwYAAENhcmQ|Creative Style=Portrait|Saturation=-2|Contrast=-1|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQADAQQDAAcHDwYAAENhcmQ|Creative Style=Portrait|Saturation=-2|Contrast=+1|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQACAAECAAcHDgMAAENhcmQ|Creative Style=Neutral|Saturation=-3|Contrast=-2|Sharpness=-1|White balance=Auto|Exposure=-0.3 EV|DRO=Level 3
-cells|AQACAAYDAAcHDgAAAENhcmQ|Creative Style=Neutral|Saturation=-3|Contrast=+3|Sharpness=0|White balance=Auto|Exposure=-0.3 EV|DRO=Off
-cells|AQAFAwQEAAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+1|Sharpness=+1|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQAFAwQEKAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+1|Sharpness=+1|White balance=4000K|Exposure=0 EV|DRO=Auto
-cells|AQAFAwMDGQcHDwYHAENhcmQ|Picture Effect=HC mono|White balance=2500K|Exposure=0 EV
-cells|AQAFAwQEOAcLDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+1|Sharpness=+1|White balance=5600K G4|Exposure=0 EV|DRO=Auto
-cells|AQAMAwMDAAcHDwYAAENhcmQ|Creative Style=Sepia|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQAIAQEDAAYIEQYAAENhcmQ|Creative Style=Light|Saturation=-2|Contrast=-2|Sharpness=0|White balance=Auto B1 G1|Exposure=+0.7 EV|DRO=Auto
-cells|AQABBgUDAAYHDgYAAENhcmQ|Creative Style=Vivid|Saturation=+3|Contrast=+2|Sharpness=0|White balance=Auto B1|Exposure=-0.3 EV|DRO=Auto
-cells|AQAABAQDAAgIEAYAAENhcmQ|Creative Style=Standard|Saturation=+1|Contrast=+1|Sharpness=0|White balance=Auto A1 G1|Exposure=+0.3 EV|DRO=Auto
-cells|AQAAAwMDAAYIDwYAAENhcmQ|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto B1 G1|Exposure=0 EV|DRO=Auto
-cells|AQADAQEDAAgHEAYAAENhcmQ|Creative Style=Portrait|Saturation=-2|Contrast=-2|Sharpness=0|White balance=Auto A1|Exposure=+0.3 EV|DRO=Auto
-cells|AQADAAEDAAgGEQYAAENhcmQ|Creative Style=Portrait|Saturation=-3|Contrast=-2|Sharpness=0|White balance=Auto A1 M1|Exposure=+0.7 EV|DRO=Auto
 cells|AQADAgIDAAoIEQYAAENhcmQ|Creative Style=Portrait|Saturation=-1|Contrast=-1|Sharpness=0|White balance=Auto A3 G1|Exposure=+0.7 EV|DRO=Auto
-cells|AQADAQEDAAgIEAYAAENhcmQ|Creative Style=Portrait|Saturation=-2|Contrast=-2|Sharpness=0|White balance=Auto A1 G1|Exposure=+0.3 EV|DRO=Auto
+cells|AQADAAEDAAgGEQYAAENhcmQ|Creative Style=Portrait|Saturation=-3|Contrast=-2|Sharpness=0|White balance=Auto A1 M1|Exposure=+0.7 EV|DRO=Auto
 cells|AQAABQQDAAoIEAYAAENhcmQ|Creative Style=Standard|Saturation=+2|Contrast=+1|Sharpness=0|White balance=Auto A3 G1|Exposure=+0.3 EV|DRO=Auto
 cells|AQAAAwMDAAcIEAYAAENhcmQ|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto G1|Exposure=+0.3 EV|DRO=Auto
-cells|AQAABAQDAAkIEAYAAENhcmQ|Creative Style=Standard|Saturation=+1|Contrast=+1|Sharpness=0|White balance=Auto A2 G1|Exposure=+0.3 EV|DRO=Auto
 cells|AQAABgQEAAcHDgYAAENhcmQ|Creative Style=Standard|Saturation=+3|Contrast=+1|Sharpness=+1|White balance=Auto|Exposure=-0.3 EV|DRO=Auto
-cells|AQAGBgQDAAYHDgYAAENhcmQ|Creative Style=Clear|Saturation=+3|Contrast=+1|Sharpness=0|White balance=Auto B1|Exposure=-0.3 EV|DRO=Auto
 cells|AQAHBgUEAAYHDgYAAENhcmQ|Creative Style=Deep|Saturation=+3|Contrast=+2|Sharpness=+1|White balance=Auto B1|Exposure=-0.3 EV|DRO=Auto
-cells|AQACAgMDIAcHEAMAAENhcmQ|Creative Style=Neutral|Saturation=-1|Contrast=0|Sharpness=0|White balance=3200K|Exposure=+0.3 EV|DRO=Level 3
-cells|AQACAQADMgkKEAMAAENhcmQ|Creative Style=Neutral|Saturation=-2|Contrast=-3|Sharpness=0|White balance=5000K A2 G3|Exposure=+0.3 EV|DRO=Level 3
 cells|AQAFAwUFAAcHEAYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+2|Sharpness=+2|White balance=Auto|Exposure=+0.3 EV|DRO=Auto
-cells|AQAFAwUGAAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+2|Sharpness=+3|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQAFAwMDAAcHEAYHAENhcmQ|Picture Effect=HC mono|White balance=Auto|Exposure=+0.3 EV
-cells|AQAAAQIDNwYGDwYAAENhcmQ|Creative Style=Standard|Saturation=-2|Contrast=-1|Sharpness=0|White balance=5500K B1 M1|Exposure=0 EV|DRO=Auto
+cells|AQAIAQEDAAYIEQYAAENhcmQ|Creative Style=Light|Saturation=-2|Contrast=-2|Sharpness=0|White balance=Auto B1 G1|Exposure=+0.7 EV|DRO=Auto
+cells|AQAABAQDAAgIEAYAAENhcmQ|Creative Style=Standard|Saturation=+1|Contrast=+1|Sharpness=0|White balance=Auto A1 G1|Exposure=+0.3 EV|DRO=Auto
+cells|AQADAQEDAAgHEAYAAENhcmQ|Creative Style=Portrait|Saturation=-2|Contrast=-2|Sharpness=0|White balance=Auto A1|Exposure=+0.3 EV|DRO=Auto
+cells|AQAABAMDAAcHDwYAAENhcmQ|Creative Style=Standard|Saturation=+1|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
+cells|AQABBgUDAAcHDwYAAENhcmQ|Creative Style=Vivid|Saturation=+3|Contrast=+2|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
+cells|AQAAAgUDAAoIDgYAAENhcmQ|Creative Style=Standard|Saturation=-1|Contrast=+2|Sharpness=0|White balance=Auto A3 G1|Exposure=-0.3 EV|DRO=Auto
+cells|AQAFAwQEAAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+1|Sharpness=+1|White balance=Auto|Exposure=0 EV|DRO=Auto
 cells|AQACAwMDIAcGEAYAAENhcmQ|Creative Style=Neutral|Saturation=0|Contrast=0|Sharpness=0|White balance=3200K M1|Exposure=+0.3 EV|DRO=Auto
-cells|AQAAAwIDPAkHDwMAAENhcmQ|Creative Style=Standard|Saturation=0|Contrast=-1|Sharpness=0|White balance=6000K A2|Exposure=0 EV|DRO=Level 3
-cells|AQACAQEDAAcHDwUAAENhcmQ|Creative Style=Neutral|Saturation=-2|Contrast=-2|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Level 5
-cells|AQAABgUDAAkHDgYAAENhcmQ|Creative Style=Standard|Saturation=+3|Contrast=+2|Sharpness=0|White balance=Auto A2|Exposure=-0.3 EV|DRO=Auto
-cells|AQACAQQDAAYIEAYAAENhcmQ|Creative Style=Neutral|Saturation=-2|Contrast=+1|Sharpness=0|White balance=Auto B1 G1|Exposure=+0.3 EV|DRO=Auto
-cells|AQACAAYEAAcHDwAAAENhcmQ|Creative Style=Neutral|Saturation=-3|Contrast=+3|Sharpness=+1|White balance=Auto|Exposure=0 EV|DRO=Off
-cells|AQAAAAIDAAoGDwYEAENhcmQ|Picture Effect=Retro|White balance=Auto A3 M1|Exposure=0 EV
-cells|AQABBQUDAAULDwYAAENhcmQ|Creative Style=Vivid|Saturation=+2|Contrast=+2|Sharpness=0|White balance=Auto B2 G4|Exposure=0 EV|DRO=Auto
-cells|AQAFAwYEAAcHDwYHAENhcmQ|Picture Effect=HC mono|White balance=Auto|Exposure=0 EV
-cells|AQAFAwUFAAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+2|Sharpness=+2|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQAFAwECAAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=-2|Sharpness=-1|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQAABAQDAAcHDwYAAENhcmQ|Creative Style=Standard|Saturation=+1|Contrast=+1|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQAAAgUDAAgHDwYAAENhcmQ|Creative Style=Standard|Saturation=-1|Contrast=+2|Sharpness=0|White balance=Auto A1|Exposure=0 EV|DRO=Auto
-cells|AQACAAIDAAgHDwMAAENhcmQ|Creative Style=Neutral|Saturation=-3|Contrast=-1|Sharpness=0|White balance=Auto A1|Exposure=0 EV|DRO=Level 3
-cells|AQAFAwUEAAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+2|Sharpness=+1|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQACAgIDAAcHDwYAAENhcmQ|Creative Style=Neutral|Saturation=-1|Contrast=-1|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQAABAQDAAgGDwYAAENhcmQ|Creative Style=Standard|Saturation=+1|Contrast=+1|Sharpness=0|White balance=Auto A1 M1|Exposure=0 EV|DRO=Auto
-cells|AQADAwMCAAgGDwYAAENhcmQ|Creative Style=Portrait|Saturation=0|Contrast=0|Sharpness=-1|White balance=Auto A1 M1|Exposure=0 EV|DRO=Auto
-cells|AQACAwMDAAcHDwYAAENhcmQ|Creative Style=Neutral|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQACAAACAAcHDwUAAENhcmQ|Creative Style=Neutral|Saturation=-3|Contrast=-3|Sharpness=-1|White balance=Auto|Exposure=0 EV|DRO=Level 5
-cells|AQABBAQEAAcHDwYAAENhcmQ|Creative Style=Vivid|Saturation=+1|Contrast=+1|Sharpness=+1|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQAFAwYEAAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+3|Sharpness=+1|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQACAAIDAAkHEAYAAENhcmQ|Creative Style=Neutral|Saturation=-3|Contrast=-1|Sharpness=0|White balance=Auto A2|Exposure=+0.3 EV|DRO=Auto
-cells|AQABBgYDAAcHDwYAAENhcmQ|Creative Style=Vivid|Saturation=+3|Contrast=+3|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQAIAAEDAAcHEQYAAENhcmQ|Creative Style=Light|Saturation=-3|Contrast=-2|Sharpness=0|White balance=Auto|Exposure=+0.7 EV|DRO=Auto
-cells|AQAABQQDAAkGEAYAAENhcmQ|Creative Style=Standard|Saturation=+2|Contrast=+1|Sharpness=0|White balance=Auto A2 M1|Exposure=+0.3 EV|DRO=Auto
-cells|AQABBgQDAAcHDwYAAENhcmQ|Creative Style=Vivid|Saturation=+3|Contrast=+1|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQAAAAEDAAgFEAYEAENhcmQ|Picture Effect=Retro|White balance=Auto A1 M2|Exposure=+0.3 EV
+cells|AQAAAQIDNwYGDwYAAENhcmQ|Creative Style=Standard|Saturation=-2|Contrast=-1|Sharpness=0|White balance=5500K B1 M1|Exposure=0 EV|DRO=Auto
 cells|AQAFAwQDAAcHEAYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+1|Sharpness=0|White balance=Auto|Exposure=+0.3 EV|DRO=Auto
-cells|AQAFAwQEAAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+1|Sharpness=+1|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AQAFAwQEAAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+1|Sharpness=+1|White balance=Auto|Exposure=0 EV|DRO=Auto
 cells|AQAFAwYBAAcHEQYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+3|Sharpness=-2|White balance=Auto|Exposure=+0.7 EV|DRO=Auto
-cells|AQAFAwUFAAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+2|Sharpness=+2|White balance=Auto|Exposure=0 EV|DRO=Auto
-cells|AgAAAwMDAAcHDwAAAAEBDwcBAAUgBwdDYXJk|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Off|Gamma=S-Log2|Colour mode=S-Gamut3|Black level=0|Black gamma=0|Knee=Off|Colour saturation=0|Colour phase=0|S-curve=0
-cells|AgAAAwMDAAcHDwAAAAICDwcBAAUgBwdDYXJk|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Off|Gamma=S-Log3|Colour mode=S-Gamut3.Cine|Black level=0|Black gamma=0|Knee=Off|Colour saturation=0|Colour phase=0|S-curve=0
-cells|AgAAAwMDAAcHDwAAAAIBDwcBAAUgBwdDYXJk|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Off|Gamma=S-Log3|Colour mode=S-Gamut3|Black level=0|Black gamma=0|Knee=Off|Colour saturation=0|Colour phase=0|S-curve=0
-cells|AgAAAwMDAAcHDwAAAAMADwcBAAUgBwdDYXJk|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Off|Gamma=ITU709|Colour mode=ITU709 Matrix|Black level=0|Black gamma=0|Knee=Off|Colour saturation=0|Colour phase=0|S-curve=0
-cells|AgAAAwMDAAcHDwAAAAQDDwcBAAUgBwdDYXJk|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Off|Gamma=HLG|Colour mode=BT.2020|Black level=0|Black gamma=0|Knee=Off|Colour saturation=0|Colour phase=0|S-curve=0
-cells|AgAAAwMDAAcHDwAAAAUADwcBAAUgBwdDYXJk|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Off|Gamma=Movie|Colour mode=ITU709 Matrix|Black level=0|Black gamma=0|Knee=Off|Colour saturation=0|Colour phase=0|S-curve=0
-cells|AgAAAwMDAAcHDwAAAAYADwcBAAUgBwdDYXJk|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Off|Gamma=Still|Colour mode=ITU709 Matrix|Black level=0|Black gamma=0|Knee=Off|Colour saturation=0|Colour phase=0|S-curve=0
-cells|AgAAAwMDAAcHDwAAAAcADwcBAAUgBwdDYXJk|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Off|Gamma=Cine1|Colour mode=ITU709 Matrix|Black level=0|Black gamma=0|Knee=Off|Colour saturation=0|Colour phase=0|S-curve=0
-cells|AgAAAwMDAAcHDwAAAAgADwcBAAUgBwdDYXJk|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Off|Gamma=Cine2|Colour mode=ITU709 Matrix|Black level=0|Black gamma=0|Knee=Off|Colour saturation=0|Colour phase=0|S-curve=0
-cells|AgAAAwMDAAcHDwAAAAkADwcBAAUgBwdDYXJk|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Off|Gamma=Cine3|Colour mode=ITU709 Matrix|Black level=0|Black gamma=0|Knee=Off|Colour saturation=0|Colour phase=0|S-curve=0
-cells|AgAAAwMDAAcHDwAAAAoADwcBAAUgBwdDYXJk|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Off|Gamma=Cine4|Colour mode=ITU709 Matrix|Black level=0|Black gamma=0|Knee=Off|Colour saturation=0|Colour phase=0|S-curve=0
-cells|AgAAAwMDAAcHDwAAAAsADwcBAAUgBwdDYXJk|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Off|Gamma=ITU709(800%)|Colour mode=ITU709 Matrix|Black level=0|Black gamma=0|Knee=Off|Colour saturation=0|Colour phase=0|S-curve=0
+cells|AQAABQQDAAkGEAYAAENhcmQ|Creative Style=Standard|Saturation=+2|Contrast=+1|Sharpness=0|White balance=Auto A2 M1|Exposure=+0.3 EV|DRO=Auto
+cells|AQAAAAEDAAgFEAYEAENhcmQ|Picture Effect=Retro|White balance=Auto A1 M2|Exposure=+0.3 EV
 cells|AQAAAQUCAAcHDwYAAENhcmQ|Creative Style=Standard|Saturation=-2|Contrast=+2|Sharpness=-1|White balance=Auto|Exposure=0 EV|DRO=Auto
 cells|AQABAgQDAAcHDwYAAENhcmQ|Creative Style=Vivid|Saturation=-1|Contrast=+1|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
 cells|AQACAwMEAAcHDwYAAENhcmQ|Creative Style=Neutral|Saturation=0|Contrast=0|Sharpness=+1|White balance=Auto|Exposure=0 EV|DRO=Auto

@@ -28,13 +28,14 @@ final class DevTools {
     static final int DOT_NONE = 0, DOT_OFF = 1, DOT_ON = 2, DOT_WARN = 3;
 
     /** TAB_FILM rows */
-    static final int FILM_BROWSE = 0, FILM_NEW = 1, FILM_ROLL = 2, FILM_LOCK = 3, FILM_REWIND = 4, FILM_ROWS = 5;
+    static final int FILM_BROWSE = 0, FILM_NEW = 1, FILM_DX_ISO = 2, FILM_ROLL = 3, FILM_LOCK = 4, FILM_REWIND = 5, FILM_ROWS = 6;
     /** TAB_OVL rows */
     static final int OVL_VF = 0, OVL_EVF = 1, OVL_PANEL = 2, OVL_CROP = 3, OVL_MASK = 4, OVL_GRID = 5, OVL_SAFE = 6, OVL_ROWS = 7;
     /** TAB_SHOOT rows */
     static final int SHOOT_INTV_RUN = 0, SHOOT_INTV_SEC = 1, SHOOT_INTV_FRAMES = 2, SHOOT_AEB = 3, SHOOT_ROWS = 4;
     /** TAB_EXPO rows */
-    static final int EXPO_QUAL = 0, EXPO_WB = 1, EXPO_DRO = 2, EXPO_RESET = 3, EXPO_ROWS = 4;
+    static final int EXPO_MODE = 0, EXPO_SHUTTER = 1, EXPO_APERTURE = 2, EXPO_ISO = 3, EXPO_DIAL = 4,
+            EXPO_QUAL = 5, EXPO_WB = 6, EXPO_DRO = 7, EXPO_RESET = 8, EXPO_ROWS = 9;
     /** TAB_LINK rows */
     static final int LINK_QR = 0, LINK_TRANSFER = 1, LINK_SYNC = 2, LINK_ROWS = 3;
     /** TAB_SYS rows */
@@ -45,13 +46,14 @@ final class DevTools {
             IC_SNAPSHOT = 7, IC_LOCK = 8, IC_SAMPLES = 9, IC_CLOCK = 10, IC_KEYS = 11, IC_REPORT = 12, IC_TRANSFER = 13,
             IC_SYNC = 14, IC_QR = 15, IC_REEL = 16, IC_FINDER = 17, IC_CROP = 18, IC_MASK = 19, IC_GRID = 20,
             IC_SAFE = 21, IC_INTV = 22, IC_BRACKET = 23, IC_QUALITY = 24, IC_WB = 25, IC_DRO = 26,
-            IC_TAB_LINK = 27, IC_TAB_SYS = 28, IC_EVF = 29;
+            IC_TAB_LINK = 27, IC_TAB_SYS = 28, IC_EVF = 29, IC_DX = 30,
+            IC_PASM = 31, IC_SHUTTER = 32, IC_APERTURE = 33, IC_ISO = 34, IC_DIAL = 35;
 
     private static final int[] TAB_ICONS = { IC_REEL, IC_FINDER, IC_INTV, IC_QUALITY, IC_TAB_LINK, IC_TAB_SYS };
-    private static final int[] FILM_ICONS = { IC_BROWSE, IC_NEW, IC_REEL, IC_LOCK, IC_RESET };
+    private static final int[] FILM_ICONS = { IC_BROWSE, IC_NEW, IC_DX, IC_REEL, IC_LOCK, IC_RESET };
     private static final int[] OVL_ICONS = { IC_FINDER, IC_EVF, IC_PANEL, IC_CROP, IC_MASK, IC_GRID, IC_SAFE };
     private static final int[] SHOOT_ICONS = { IC_INTV, IC_CLOCK, IC_SAMPLES, IC_BRACKET };
-    private static final int[] EXPO_ICONS = { IC_QUALITY, IC_WB, IC_DRO, IC_RESET };
+    private static final int[] EXPO_ICONS = { IC_PASM, IC_SHUTTER, IC_APERTURE, IC_ISO, IC_DIAL, IC_QUALITY, IC_WB, IC_DRO, IC_RESET };
     private static final int[] LINK_ICONS = { IC_QR, IC_TRANSFER, IC_SYNC };
     private static final int[] SYS_ICONS = { IC_LANGUAGE, IC_REPORT, IC_ABOUT, IC_DEV };
     private static final int[] DEV_ICONS = { IC_SNAPSHOT, IC_LOCK, IC_SAMPLES, IC_CLOCK, IC_KEYS };
@@ -124,6 +126,7 @@ final class DevTools {
                 switch (row) {
                     case FILM_BROWSE: return Lang.t("menu_browse");
                     case FILM_NEW: return Lang.t("menu_new");
+                    case FILM_DX_ISO: return Lang.t("ml_row_dx_iso");
                     case FILM_ROLL: return Lang.t("ml_row_roll");
                     case FILM_LOCK: return Lang.t("ml_row_lock_stock");
                     case FILM_REWIND: return Lang.t("ml_row_rewind");
@@ -150,6 +153,11 @@ final class DevTools {
                 break;
             case TAB_EXPO:
                 switch (row) {
+                    case EXPO_MODE: return Lang.t("ml_row_expo_mode");
+                    case EXPO_SHUTTER: return Lang.t("ml_row_shutter");
+                    case EXPO_APERTURE: return Lang.t("ml_row_aperture");
+                    case EXPO_ISO: return Lang.t("ml_row_iso");
+                    case EXPO_DIAL: return Lang.t("ml_row_dial_expo");
                     case EXPO_QUAL: return Params.rowName(Params.R_QUAL);
                     case EXPO_WB: return Params.rowName(Params.R_WBMODE);
                     case EXPO_DRO: return Params.rowName(Params.R_DRO);
@@ -181,6 +189,7 @@ final class DevTools {
                 switch (row) {
                     case FILM_BROWSE: return Lang.t("menu_browse_detail");
                     case FILM_NEW: return Lang.t("menu_new_detail");
+                    case FILM_DX_ISO: return Lang.t("ml_row_dx_iso_detail");
                     case FILM_ROLL: return Lang.t("ml_row_roll_detail");
                     case FILM_LOCK: return Lang.t("ml_row_lock_stock_detail");
                     case FILM_REWIND: {
@@ -210,6 +219,11 @@ final class DevTools {
                 break;
             case TAB_EXPO:
                 switch (row) {
+                    case EXPO_MODE: return Lang.t("ml_row_expo_mode_detail");
+                    case EXPO_SHUTTER: return Lang.t("ml_row_shutter_detail");
+                    case EXPO_APERTURE: return Lang.t("ml_row_aperture_detail");
+                    case EXPO_ISO: return Lang.t("ml_row_iso_detail");
+                    case EXPO_DIAL: return Lang.t("ml_row_dial_expo_detail");
                     case EXPO_QUAL: return Lang.t("ml_row_qual_detail");
                     case EXPO_WB: return Lang.t("ml_row_wb_detail");
                     case EXPO_DRO: return Lang.t("ml_row_dro_detail");
@@ -236,8 +250,14 @@ final class DevTools {
     }
 
     static String tabRowValue(int tab, int row, FilmRoll roll, MlConfig ml, int overlay, int langChoice, int[] edit) {
+        return tabRowValue(tab, row, roll, ml, overlay, langChoice, edit, ExposureState.UNKNOWN, 0);
+    }
+
+    static String tabRowValue(int tab, int row, FilmRoll roll, MlConfig ml, int overlay, int langChoice, int[] edit,
+                              ExposureState exp, int nominalIso) {
         switch (tab) {
             case TAB_FILM:
+                if (row == FILM_DX_ISO) return Lang.t(roll != null && roll.dxIsoSync() ? "value_on" : "value_off");
                 if (row == FILM_ROLL) return roll != null ? FilmRoll.modeLabel(roll.mode()) : Lang.t("value_off");
                 if (row == FILM_LOCK) return Lang.t(roll != null && roll.lockStock() ? "value_on" : "value_off");
                 return null;
@@ -259,14 +279,20 @@ final class DevTools {
                     case SHOOT_AEB: return ml != null ? MlConfig.aebLabel(ml.aeb) : Lang.t("value_off");
                     default: return null;
                 }
-            case TAB_EXPO:
-                if (edit == null || edit.length < Params.N) return null;
+            case TAB_EXPO: {
+                ExposureState e = exp != null ? exp : ExposureState.UNKNOWN;
                 switch (row) {
-                    case EXPO_QUAL: return Params.fmt(Params.R_QUAL, edit[Params.R_QUAL], edit);
-                    case EXPO_WB: return Params.fmt(Params.R_WBMODE, edit[Params.R_WBMODE], edit);
-                    case EXPO_DRO: return Params.fmt(Params.R_DRO, edit[Params.R_DRO], edit);
+                    case EXPO_MODE: return ExposureState.modeCode(e.sceneMode);
+                    case EXPO_SHUTTER: return e.shutterMenuValue();
+                    case EXPO_APERTURE: return e.apertureMenuValue();
+                    case EXPO_ISO: return ExposureState.formatIso(e.iso, roll != null && roll.dxIsoSync(), nominalIso);
+                    case EXPO_DIAL: return ml != null ? MlConfig.dialExpoLabel(ml.dialExpo) : MlConfig.dialExpoLabel(MlConfig.DIAL_EXPO_AUTO);
+                    case EXPO_QUAL: return edit != null && edit.length >= Params.N ? Params.fmt(Params.R_QUAL, edit[Params.R_QUAL], edit) : null;
+                    case EXPO_WB: return edit != null && edit.length >= Params.N ? Params.fmt(Params.R_WBMODE, edit[Params.R_WBMODE], edit) : null;
+                    case EXPO_DRO: return edit != null && edit.length >= Params.N ? Params.fmt(Params.R_DRO, edit[Params.R_DRO], edit) : null;
                     default: return null;
                 }
+            }
             case TAB_SYS:
                 return row == SYS_LANG ? Lang.choiceLabel(langChoice) : null;
             default:
@@ -275,8 +301,14 @@ final class DevTools {
     }
 
     static int tabRowDot(int tab, int row, FilmRoll roll, MlConfig ml, int overlay, int[] cur, int[] edit, boolean intvRunning) {
+        return tabRowDot(tab, row, roll, ml, overlay, cur, edit, intvRunning, ExposureState.UNKNOWN);
+    }
+
+    static int tabRowDot(int tab, int row, FilmRoll roll, MlConfig ml, int overlay, int[] cur, int[] edit, boolean intvRunning,
+                         ExposureState exp) {
         switch (tab) {
             case TAB_FILM:
+                if (row == FILM_DX_ISO) return roll != null && roll.dxIsoSync() ? DOT_ON : DOT_OFF;
                 if (row == FILM_ROLL) return roll != null && roll.enabled() ? (roll.finished() ? DOT_WARN : DOT_ON) : DOT_OFF;
                 if (row == FILM_LOCK) return roll != null && roll.lockStock() ? DOT_ON : DOT_OFF;
                 if (row == FILM_REWIND) return roll != null && roll.finished() ? DOT_WARN : (roll != null && roll.shot() > 0 ? DOT_ON : DOT_OFF);
@@ -294,12 +326,19 @@ final class DevTools {
                 if (row == SHOOT_INTV_RUN) return intvRunning ? DOT_WARN : DOT_OFF;
                 if (row == SHOOT_AEB) return ml != null && ml.aeb != MlConfig.AEB_OFF ? DOT_WARN : DOT_OFF;
                 return DOT_NONE;
-            case TAB_EXPO:
+            case TAB_EXPO: {
+                ExposureState e = exp != null ? exp : ExposureState.UNKNOWN;
+                if (row == EXPO_MODE) return e.sceneMode != null ? DOT_ON : DOT_OFF;
+                if (row == EXPO_SHUTTER) return ExposureState.canAdjustShutter(e.sceneMode) ? DOT_ON : DOT_OFF;
+                if (row == EXPO_APERTURE) return e.hasElectronicAperture() && ExposureState.canAdjustAperture(e.sceneMode) ? DOT_ON : DOT_OFF;
+                if (row == EXPO_ISO) return roll != null && roll.dxIsoSync() ? DOT_WARN : (e.iso > 0 ? DOT_ON : DOT_OFF);
+                if (row == EXPO_DIAL) return ml == null || ml.dialExpo != MlConfig.DIAL_EXPO_OFF ? DOT_ON : DOT_OFF;
                 if (cur == null || edit == null || edit.length < Params.N) return DOT_NONE;
                 if (row == EXPO_QUAL) return edit[Params.R_QUAL] != cur[Params.R_QUAL] ? DOT_WARN : DOT_ON;
                 if (row == EXPO_WB) return edit[Params.R_WBMODE] == Params.WB_KELVIN ? DOT_ON : DOT_OFF;
                 if (row == EXPO_DRO) return edit[Params.R_DRO] != 0 ? DOT_ON : DOT_OFF;
                 return DOT_NONE;
+            }
             default:
                 return DOT_NONE;
         }

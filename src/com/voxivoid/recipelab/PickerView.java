@@ -21,9 +21,10 @@ public class PickerView extends View {
     private static final int ACCENT = 0xFF38BDF8, INK = 0xFF061018, STAR_AMBER = 0xFFF59E0B;
 
     private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG), sel = new Paint(Paint.ANTI_ALIAS_FLAG),
-            head = new Paint(Paint.ANTI_ALIAS_FLAG), item = new Paint(Paint.ANTI_ALIAS_FLAG), small = new Paint(Paint.ANTI_ALIAS_FLAG), rule = new Paint(),
-            track = new Paint(Paint.ANTI_ALIAS_FLAG), thumb = new Paint(Paint.ANTI_ALIAS_FLAG), tagBg = new Paint(Paint.ANTI_ALIAS_FLAG),
-            star = new Paint(Paint.ANTI_ALIAS_FLAG), can = new Paint(Paint.ANTI_ALIAS_FLAG),
+            head = new Paint(Paint.ANTI_ALIAS_FLAG), item = new Paint(Paint.ANTI_ALIAS_FLAG), small = new Paint(Paint.ANTI_ALIAS_FLAG),
+            heroTitle = new Paint(Paint.ANTI_ALIAS_FLAG), heroCard = new Paint(Paint.ANTI_ALIAS_FLAG),
+            rule = new Paint(), track = new Paint(Paint.ANTI_ALIAS_FLAG), thumb = new Paint(Paint.ANTI_ALIAS_FLAG),
+            tagBg = new Paint(Paint.ANTI_ALIAS_FLAG), star = new Paint(Paint.ANTI_ALIAS_FLAG), can = new Paint(Paint.ANTI_ALIAS_FLAG),
             bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
     private final RectF r = new RectF();
     private final float d;
@@ -34,18 +35,21 @@ public class PickerView extends View {
     private List<Integer> favs = new ArrayList<Integer>();
     private Library lib = new Library();
     private boolean card = true;                                  // a memory card is in, so custom recipes can be kept
+    private boolean dxIsoSync = false;
 
     public PickerView(Context c, AttributeSet a) {
         super(c, a);
         d = c.getResources().getDisplayMetrics().density;
         legend = new Legend(d);
         bg.setColor(0xF2080B10);
+        heroCard.setColor(0xFF101622);
         edge.setColor(0x6638BDF8); edge.setStyle(Paint.Style.STROKE); edge.setStrokeWidth(d);
         sel.setColor(ACCENT);
         outline.setColor(ACCENT); outline.setStyle(Paint.Style.STROKE); outline.setStrokeWidth(1.5f * d);
-        head.setColor(0x99FFFFFF); head.setTextSize(9 * d); head.setFakeBoldText(true);
-        item.setColor(0xFFFFFFFF); item.setTextSize(13 * d);
-        small.setColor(0x99FFFFFF); small.setTextSize(10 * d);
+        head.setColor(0x99FFFFFF); head.setTextSize(9.5f * d); head.setFakeBoldText(true);
+        item.setColor(0xFFFFFFFF); item.setTextSize(14 * d);
+        small.setColor(0x99FFFFFF); small.setTextSize(10.5f * d);
+        heroTitle.setColor(0xFFFFFFFF); heroTitle.setTextSize(18 * d); heroTitle.setFakeBoldText(true);
         rule.setColor(0x3338BDF8);
         track.setColor(0x26FFFFFF); thumb.setColor(0xCC38BDF8);
     }
@@ -54,34 +58,41 @@ public class PickerView extends View {
     public void setCaps(Keys.Caps k) { caps = k; invalidate(); }
 
     /** the display language's typeface ({@link UiFont}) */
-    public void setTypeface(Typeface tf) { head.setTypeface(tf); item.setTypeface(tf); small.setTypeface(tf); legend.setTypeface(tf); invalidate(); }
+    public void setTypeface(Typeface tf) {
+        head.setTypeface(tf); item.setTypeface(tf); small.setTypeface(tf); heroTitle.setTypeface(tf);
+        legend.setTypeface(tf); invalidate();
+    }
 
     /**
      * The highlighted recipe, the active column, the group the left column is on, the favorites in
      * marking order, the recipes with the custom ones, and whether a memory card is in.
      */
     public void set(int recipe, int col, int grp, List<Integer> favorites, Library library, boolean cardIn) {
-        selected = recipe; column = col; group = grp; favs = favorites; lib = library; card = cardIn; invalidate();
+        set(recipe, col, grp, favorites, library, cardIn, false);
+    }
+
+    public void set(int recipe, int col, int grp, List<Integer> favorites, Library library, boolean cardIn, boolean dxSync) {
+        selected = recipe; column = col; group = grp; favs = favorites; lib = library; card = cardIn; dxIsoSync = dxSync; invalidate();
     }
 
     @Override
     protected void onDraw(Canvas c) {
-        float w = getWidth(), h = getHeight(), pad = 12 * d;
+        float w = getWidth(), h = getHeight(), pad = 10 * d;
         c.drawRect(0, 0, w, h, bg);
 
         int g = group;
         boolean favGroup = g == Favorites.GROUP, mixed = favGroup || g == Favorites.ALL;   // mixed: rows of several brands
         int count = Favorites.groupCount(g, favs, lib);
-        float colX = w * 0.30f;                                 // divider
+        float colX = w * 0.25f;                                 // narrowed left brand column for bigger film showcase
         int mode = column == 0 ? Keys.H_BRANDS : lib.isCustom(selected) ? Keys.H_RECIPES_CUSTOM : Keys.H_RECIPES;
         Keys.Hints hints = Keys.hints(mode, caps);
         float legTop = h - pad - legend.height(legend.lines(w - 2 * pad, hints)) + 2 * d;   // the legend, on as many lines as it needs
-        float top = pad + 12 * d, bottom = legTop - 6 * d;      // header / footer reserved
+        float top = pad + 12 * d, bottom = legTop - 5 * d;      // header / footer reserved
         float sbW = 4 * d;                                      // scrollbar width
         head.setColor(column == 0 ? ACCENT : 0x99FFFFFF);
         c.drawText(Lang.t("picker_brand"), pad, pad + 7 * d, head);
         head.setColor(column == 1 ? ACCENT : 0x99FFFFFF);
-        c.drawText(Favorites.groupName(g).toUpperCase() + "  ·  " + Favorites.groupCount(g, favs, lib), colX + pad, pad + 7 * d, head);
+        c.drawText(Favorites.groupName(g).toUpperCase() + "  ·  " + count, colX + pad, pad + 7 * d, head);
         head.setColor(0x99FFFFFF);
         c.drawLine(colX, pad, colX, h - pad, rule);
         c.drawLine(pad, top + 3 * d, w - pad, top + 3 * d, rule);
@@ -89,76 +100,128 @@ public class PickerView extends View {
         // ---- left: All, Favorites, Custom, then the brands
         int ng = Favorites.groupRows(), gRow = Favorites.groupRow(g);
         float listTop = top + 6 * d, listH = bottom - listTop;
-        float rowH = 24 * d;
+        float rowH = 22 * d;
         int gVisible = Math.max(1, (int) (listH / rowH));
         int gFirst = ng > gVisible ? Math.max(0, Math.min(gRow - gVisible / 2, ng - gVisible)) : 0;
-        float gRight = colX - 8 * d - (ng > gVisible ? sbW + 4 * d : 0);
+        float gRight = colX - 6 * d - (ng > gVisible ? sbW + 3 * d : 0);
         float y = listTop;
+        item.setTextSize(12 * d);
         for (int i = gFirst; i < Math.min(ng, gFirst + gVisible); i++, y += rowH) {
             int gi = Favorites.groupAt(i);
             boolean on = i == gRow, active = on && column == 0;
-            if (on) { r.set(pad - 4 * d, y, gRight, y + rowH); c.drawRoundRect(r, 3 * d, 3 * d, active ? sel : outline); }
+            if (on) { r.set(pad - 3 * d, y, gRight, y + rowH); c.drawRoundRect(r, 3 * d, 3 * d, active ? sel : outline); }
             item.setColor(active ? INK : on || gi < 0 ? ACCENT : 0xCCFFFFFF); item.setFakeBoldText(on);   // All, Favorites and Custom in the accent
-            c.drawText(Favorites.groupName(gi), pad, y + rowH / 2 + item.getTextSize() * 0.36f, item);
+            c.drawText(ellipsize(Favorites.groupName(gi), item, Math.max(20 * d, gRight - pad - 18 * d)),
+                    pad, y + rowH / 2 + item.getTextSize() * 0.36f, item);
             small.setColor(active ? 0xAA061018 : 0x66FFFFFF);
             String n = String.valueOf(Favorites.groupCount(gi, favs, lib));
-            c.drawText(n, gRight - 6 * d - small.measureText(n), y + rowH / 2 + small.getTextSize() * 0.36f, small);
+            c.drawText(n, gRight - 5 * d - small.measureText(n), y + rowH / 2 + small.getTextSize() * 0.36f, small);
             if (i == Favorites.SPECIAL_ROWS - 1) c.drawLine(pad, y + rowH - d, gRight, y + rowH - d, rule);   // set apart from the brands
         }
         item.setFakeBoldText(false);
-        if (ng > gVisible) scrollbar(c, colX - 6 * d - sbW, listTop, listH, sbW, gFirst, gVisible, ng);
+        if (ng > gVisible) scrollbar(c, colX - 5 * d - sbW, listTop, listH, sbW, gFirst, gVisible, ng);
 
-        // ---- right: the group's recipes, windowed around the highlight
+        // ---- right: large hero film showcase + enlarged film list
         float x = colX + pad;
         if (count == 0) {                                       // an empty Favorites or Custom group says so, and how to fill it
+            item.setTextSize(14 * d);
             item.setColor(0xCCFFFFFF);
             c.drawText(Favorites.emptyTitle(g, card), x, listTop + 20 * d, item);
             small.setColor(0x99FFFFFF);
             c.drawText(Favorites.emptyHint(g), x, listTop + 36 * d, small);
         } else {
-            float rh = 26 * d;
-            int visible = Math.max(1, (int) (listH / rh));
+            float heroW = w - pad - x;
+            float heroH = 70 * d;
+            Recipes.Recipe selRc = lib.get(selected);
+            int accent = selRc != null ? FilmRoll.stockAccent(selRc.group) : ACCENT;
+            r.set(x, listTop, x + heroW, listTop + heroH);
+            c.drawRoundRect(r, 4 * d, 4 * d, heroCard);
+            edge.setColor(0x6638BDF8);
+            c.drawRoundRect(r, 4 * d, 4 * d, edge);
+            // Left brand accent bar
+            tagBg.setColor(accent);
+            r.set(x, listTop, x + 4 * d, listTop + heroH);
+            c.drawRoundRect(r, 2 * d, 2 * d, tagBg);
+
+            float artW = 90 * d, artH = 62 * d;
+            Bitmap selArt = MlAssets.filmArt(getContext(), selRc, null);
+            if (selArt != null && selArt.getWidth() > 0 && selArt.getHeight() > 0) {
+                r.set(x + 8 * d, listTop + (heroH - artH) / 2f, x + 8 * d + artW, listTop + (heroH + artH) / 2f);
+                c.drawBitmap(selArt, null, r, bmpPaint);
+            }
+            float hx = x + 8 * d + artW + 8 * d;
+            float hr = x + heroW - 8 * d;
+            int selIso = FilmRoll.nominalIso(selRc);
+            String isoChip = (dxIsoSync ? "DX " : "") + "ISO " + selIso;
+            float isoTx = tag(c, isoChip, hr, listTop + 4 * d, false, dxIsoSync ? 0xFFD97706 : 0x33FFFFFF, 0xFFFFFFFF);
+            head.setColor(accent);
+            c.drawText(FilmRoll.brandCode(selRc), hx, listTop + 17 * d, head);
+            heroTitle.setColor(0xFFFFFFFF);
+            String selTitle = selRc != null ? Recipes.displayName(selRc) : "";
+            c.drawText(ellipsize(selTitle, heroTitle, Math.max(30 * d, hr - hx)), hx, listTop + 40 * d, heroTitle);
+            small.setColor(0xB3FFFFFF);
+            String heroSub = selRc != null ? selRc.summary() : "";
+            c.drawText(ellipsize(heroSub, small, Math.max(30 * d, Math.min(hr, isoTx - 4 * d) - hx + 60 * d)), hx, listTop + 57 * d, small);
+
+            float itemsTop = listTop + heroH + 6 * d;
+            float itemsH = Math.max(30 * d, bottom - itemsTop);
+            float rh = 30 * d;
+            int visible = Math.max(1, (int) (itemsH / rh));
             int selPos = Math.max(0, Favorites.positionIn(g, selected, favs, lib));
             int first = 0;
             boolean scroll = count > visible;
             if (scroll) { first = Math.max(0, Math.min(selPos - visible / 2, count - visible)); }
             float xr = w - pad - (scroll ? sbW + 6 * d : 0);
-            y = listTop;
+            y = itemsTop;
+            item.setTextSize(14.5f * d);
             for (int k = first; k < Math.min(count, first + visible); k++, y += rh) {
                 int idx = Favorites.recipeAt(g, k, favs, lib);
                 boolean on = idx == selected, active = on && column == 1;
-                if (on) { r.set(x - 4 * d, y, xr, y + rh); c.drawRoundRect(r, 3 * d, 3 * d, active ? sel : outline); }
+                if (on) { r.set(x - 3 * d, y, xr, y + rh); c.drawRoundRect(r, 3 * d, 3 * d, active ? sel : outline); }
                 Recipes.Recipe rc = lib.get(idx);
-                Bitmap art = MlAssets.filmArt(getContext(), rc, null);
+                Bitmap art = MlAssets.filmThumb(getContext(), rc, null);
                 float tx0;
                 if (art != null && art.getWidth() > 0 && art.getHeight() > 0) {
-                    float aw = 22 * d, ah = 18 * d;
-                    r.set(x, y + (rh - ah) / 2f, x + aw, y + (rh + ah) / 2f);
+                    float aw = 32 * d, ah = 24 * d;
+                    r.set(x + 1 * d, y + (rh - ah) / 2f, x + 1 * d + aw, y + (rh + ah) / 2f);
                     c.drawBitmap(art, null, r, bmpPaint);
-                    tx0 = x + aw + 6 * d;
+                    tx0 = x + aw + 8 * d;
                 } else {
                     drawCanister(c, x, y + rh / 2f, rc.group, active);
-                    tx0 = x + 15 * d;
+                    tx0 = x + 16 * d;
                 }
+                float tx = xr - 4 * d;
+                String rowIso = "ISO " + FilmRoll.nominalIso(rc);
+                head.setColor(active ? 0xCC061018 : 0x99FFFFFF);
+                float isoW = head.measureText(rowIso);
+                c.drawText(rowIso, tx - isoW, y + rh / 2f + head.getTextSize() * 0.36f, head);
+                tx -= isoW + 6 * d;
+                if (rc.isEffect()) tx = tag(c, Lang.t("tag_jpeg_only"), tx, y + 2 * d, active, active ? 0x33061018 : 0x55D97706, active ? INK : 0xCCFFFFFF) - 4 * d;
+                if (!favGroup && favs.contains(idx)) { star.setColor(active ? INK : STAR_AMBER); Legend.star(c, tx - 6 * d, y + rh / 2f, 6 * d, star); tx -= 14 * d; }
+
                 item.setColor(active ? INK : on ? ACCENT : 0xFFFFFFFF); item.setFakeBoldText(on);
-                // under the name only what tells recipes apart: the brand in All and Favorites, the canonical name under a
-                // translated one — the values are on the chips once it is picked. A row with neither centres its name
                 String original = Recipes.originalName(rc), brand = mixed ? Recipes.groupLabel(rc.group) : null;
                 String detail = brand != null && original != null ? brand + "  ·  " + original : brand != null ? brand : original;
-                c.drawText(Recipes.displayName(rc), tx0, detail == null ? y + rh / 2 + item.getTextSize() * 0.36f : y + 13 * d, item);
+                float textMax = Math.max(30 * d, tx - tx0);
+                c.drawText(ellipsize(Recipes.displayName(rc), item, textMax), tx0, detail == null ? y + rh / 2 + item.getTextSize() * 0.36f : y + 14.5f * d, item);
                 small.setColor(active ? 0xAA061018 : 0x80FFFFFF);
-                if (detail != null) c.drawText(detail, tx0, y + 22 * d, small);
-                // a Picture Effect recipe works only as JPEG: say so; every other recipe needs no tag
-                float tx = rc.isEffect() ? tag(c, Lang.t("tag_jpeg_only"), xr - 4 * d, y, active, active ? 0x33061018 : 0x55D97706, active ? INK : 0xCCFFFFFF) : xr;
-                if (!favGroup && favs.contains(idx)) { star.setColor(active ? INK : STAR_AMBER); Legend.star(c, tx - 4 * d - 6 * d, y + 11 * d, 6 * d, star); }
+                if (detail != null) c.drawText(ellipsize(detail, small, textMax), tx0, y + 25.5f * d, small);
             }
             item.setFakeBoldText(false);
-            if (scroll) scrollbar(c, w - pad - sbW, listTop, listH, sbW, first, visible, count);
+            if (scroll) scrollbar(c, w - pad - sbW, itemsTop, itemsH, sbW, first, visible, count);
         }
 
         // ---- footer: icon legend
         c.drawLine(pad, legTop - 2 * d, w - pad, legTop - 2 * d, rule);
         legend.drawWrapped(c, pad, legTop, w - 2 * pad, hints);
+    }
+
+    private static String ellipsize(String s, final Paint p, float max) {
+        if (s == null || s.isEmpty()) return "";
+        if (p.measureText(s) <= max) return s;
+        return TextFit.ellipsize(s, new TextFit.Width() {
+            @Override public float of(String str, int a, int b) { return p.measureText(str, a, b); }
+        }, max);
     }
 
     /** a small pill ending at {@code right} on the row at {@code y}; returns its left edge */

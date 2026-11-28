@@ -41,6 +41,7 @@ public class MlOsdView extends View {
     private FilmRoll roll = new FilmRoll();
     private File cardRoot;
     private String sceneMode;
+    private ExposureState exposure = ExposureState.UNKNOWN;
     private Recipes.Recipe recipe;
     private int[] edit;
     private boolean dirty = false, edited = false;
@@ -74,9 +75,18 @@ public class MlOsdView extends View {
         }
     }
 
+    public void setExposure(ExposureState exposure, String sceneMode, String clock) {
+        this.exposure = exposure != null ? exposure : ExposureState.UNKNOWN;
+        this.sceneMode = sceneMode;
+        this.clock = clock != null ? clock : "";
+        if (!browserOpen && (overlay != Params.OV_HIDDEN || cfg.filmCurtain(s1Held, inEvf))) {
+            invalidate();
+        }
+    }
+
     public void setState(int overlay, boolean browserOpen, boolean s1Held, boolean inEvf, MlConfig cfg, FilmRoll roll,
-                         File cardRoot, String sceneMode, Recipes.Recipe recipe, int[] edit, boolean dirty, boolean edited,
-                         boolean intvRunning, int intvShot, boolean aebRunning, String clock) {
+                         File cardRoot, String sceneMode, ExposureState exposure, Recipes.Recipe recipe, int[] edit,
+                         boolean dirty, boolean edited, boolean intvRunning, int intvShot, boolean aebRunning, String clock) {
         this.overlay = overlay;
         this.browserOpen = browserOpen;
         this.s1Held = s1Held;
@@ -85,6 +95,7 @@ public class MlOsdView extends View {
         this.roll = roll != null ? roll : new FilmRoll();
         this.cardRoot = cardRoot;
         this.sceneMode = sceneMode;
+        this.exposure = exposure != null ? exposure : ExposureState.UNKNOWN;
         this.recipe = recipe;
         this.edit = edit;
         this.dirty = dirty;
@@ -192,7 +203,7 @@ public class MlOsdView extends View {
     }
 
     private void drawMlTopBar(Canvas c, float w) {
-        float barH = 20 * d, pad = 8 * d;
+        float barH = 22 * d, pad = 8 * d;
         fill.setColor(BG_BAR);
         c.drawRect(0, 0, w, barH, fill);
         stroke.setColor(0x6638BDF8);
@@ -210,16 +221,21 @@ public class MlOsdView extends View {
         }
         monoBold.setTextSize(9.5f * d);
         float mlW = monoBold.measureText("ML") + 8 * d;
-        r.set(lx, 3 * d, lx + mlW, barH - 3 * d);
+        r.set(lx, 3.5f * d, lx + mlW, barH - 3.5f * d);
         fill.setColor(CYAN);
         c.drawRoundRect(r, 2 * d, 2 * d, fill);
         monoBold.setColor(INK);
         float base = barH / 2f - (monoBold.ascent() + monoBold.descent()) / 2f;
         c.drawText("ML", lx + 4 * d, base, monoBold);
 
-        // Left readout: PASM · QUALITY · PIPELINE
+        // Left readout: PASM · SHUTTER · APERTURE · ISO · QUALITY · PIPELINE
+        ExposureState exp = exposure != null ? exposure : ExposureState.UNKNOWN;
+        if (exp.sceneMode == null && sceneMode != null) {
+            exp = new ExposureState(sceneMode, exp.shutterN, exp.shutterD, exp.aperture, exp.iso);
+        }
         String qual = edit != null && edit.length > Params.R_QUAL ? Params.Q_LABEL[edit[Params.R_QUAL]] : "JPG";
-        String leftInfo = MlConfig.modeCode(sceneMode) + "  " + qual + "  " + MlConfig.pipelineCode(edit);
+        String leftInfo = exp.osdSummary(roll.dxIsoSync(), FilmRoll.nominalIso(recipe))
+                + "  " + qual + "  " + MlConfig.pipelineCode(edit);
         mono.setTextSize(9.5f * d);
         mono.setColor(0xDDFFFFFF);
         lx += mlW + 7 * d;
@@ -251,7 +267,7 @@ public class MlOsdView extends View {
         float avail = rx - lx - 4 * d;
         if (avail > 20 * d) {
             String shown = ellipsizeMono(leftInfo, avail);
-            mono.setColor(0xDDFFFFFF);
+            mono.setColor(0xEEFFFFFF);
             c.drawText(shown, lx, base, mono);
         }
     }
@@ -289,17 +305,17 @@ public class MlOsdView extends View {
         stroke.setStrokeWidth(d);
         c.drawLine(0, topDock ? barH : top, w, topDock ? barH : top, stroke);
 
-        // Left: mode + stock short code
-        monoBold.setTextSize(10 * d);
+        // Left: mode + shutter + aperture + ISO
+        ExposureState exp = exposure != null ? exposure : ExposureState.UNKNOWN;
+        if (exp.sceneMode == null && sceneMode != null) {
+            exp = new ExposureState(sceneMode, exp.shutterN, exp.shutterD, exp.aperture, exp.iso);
+        }
+        monoBold.setTextSize(9.5f * d);
         monoBold.setColor(GREEN);
         float base = top + barH / 2f - (monoBold.ascent() + monoBold.descent()) / 2f;
-        String left = MlConfig.modeCode(sceneMode) + "  " + (edit != null ? Params.Q_LABEL[edit[Params.R_QUAL]] : "");
+        String left = exp.osdSummary(roll.dxIsoSync(), FilmRoll.nominalIso(recipe));
+        float leftW = monoBold.measureText(left);
         c.drawText(left, 10 * d, base, monoBold);
-
-        // Center: SLR analog EV meter needle (-2 .. 0 .. +2)
-        float meterW = Math.min(180 * d, w * 0.42f), mx = (w - meterW) / 2f, my = top + barH / 2f;
-        int ev = edit != null && edit.length > Params.R_EV ? edit[Params.R_EV] : 0; // -15..+15 thirds
-        drawEvMeter(c, mx, my, meterW, ev);
 
         // Right: status LED dot + red 7-segment counter
         float segW = 24 * d, segH = 16 * d;
@@ -312,6 +328,17 @@ public class MlOsdView extends View {
 
         fill.setColor(dirty ? AMBER : GREEN);
         c.drawCircle(sx - 12 * d, top + barH / 2f, 3 * d, fill);
+
+        // Center: SLR analog EV meter needle (-2 .. 0 .. +2) positioned inside free space
+        float minMx = 10 * d + leftW + 10 * d;
+        float maxRight = sx - 22 * d;
+        float availW = maxRight - minMx;
+        if (availW >= 72 * d) {
+            float meterW = Math.min(160 * d, availW);
+            float mx = minMx + (availW - meterW) / 2f, my = top + barH / 2f;
+            int ev = edit != null && edit.length > Params.R_EV ? edit[Params.R_EV] : 0; // -15..+15 thirds
+            drawEvMeter(c, mx, my, meterW, ev);
+        }
     }
 
     private void drawEvMeter(Canvas c, float x, float cy, float width, int evThirds) {
@@ -385,41 +412,43 @@ public class MlOsdView extends View {
         c.drawRoundRect(r, 2 * d, 2 * d, fill);
 
         float tx = cardL + 12 * d;
-        float artTop = cardT + 14 * d;
+        float artTop = cardT + 12 * d;
         Bitmap art = MlAssets.filmArt(getContext(), recipe, cardRoot);
         if (art != null && art.getWidth() > 0 && art.getHeight() > 0) {
-            float maxH = Math.min(72 * d, Math.max(36 * d, cardH * 0.40f));
-            float maxW = cardW * 0.44f;
+            float maxH = Math.min(88 * d, Math.max(44 * d, cardH * 0.48f));
+            float maxW = cardW * 0.48f;
             float sc = Math.min(maxW / art.getWidth(), maxH / art.getHeight());
             float aw = art.getWidth() * sc, ah = art.getHeight() * sc;
-            r.set(cardL + cardW - 10 * d - aw, cardT + 14 * d, cardL + cardW - 10 * d, cardT + 14 * d + ah);
+            r.set(cardL + cardW - 10 * d - aw, cardT + 12 * d, cardL + cardW - 10 * d, cardT + 12 * d + ah);
             c.drawBitmap(art, null, r, bmpPaint);
-            artTop = Math.max(artTop, cardT + 14 * d);
+            artTop = Math.max(artTop, cardT + 12 * d);
         }
-        float textW = art != null ? Math.max(60 * d, cardW * 0.50f - 14 * d) : cardW - 24 * d;
+        float textW = art != null ? Math.max(60 * d, cardW * 0.48f - 14 * d) : cardW - 24 * d;
 
-        filmTitle.setTextSize(11 * d);
+        filmTitle.setTextSize(12 * d);
         filmTitle.setColor(accent);
-        c.drawText(FilmRoll.brandCode(recipe), tx, artTop + 12 * d, filmTitle);
+        c.drawText(FilmRoll.brandCode(recipe), tx, artTop + 13 * d, filmTitle);
 
         String stockName = recipe != null ? Recipes.displayName(recipe) : "NO FILM";
         final Paint namePaint = isAscii(stockName) ? filmTitle : uiBold;
-        namePaint.setTextSize((isAscii(stockName) ? 20 : 16) * d);
+        namePaint.setTextSize((isAscii(stockName) ? 23 : 18) * d);
         namePaint.setColor(0xFFFFFFFF);
-        String fittedName = TextFit.ellipsize(stockName, new TextFit.Width() {
+        String fittedName = namePaint.measureText(stockName) <= textW ? stockName
+                : TextFit.ellipsize(stockName, new TextFit.Width() {
             public float of(String s, int a, int b) { return namePaint.measureText(s, a, b); }
         }, textW);
-        c.drawText(fittedName, tx, artTop + 36 * d, namePaint);
+        c.drawText(fittedName, tx, artTop + 39 * d, namePaint);
 
         String sub = recipe != null ? Recipes.originalName(recipe) : null;
         if (sub == null && recipe != null) sub = recipe.summary();
         if (sub != null) {
-            ui.setTextSize(10 * d);
+            ui.setTextSize(10.5f * d);
             ui.setColor(0x88FFFFFF);
-            String fittedSub = TextFit.ellipsize(sub, new TextFit.Width() {
+            String fittedSub = ui.measureText(sub) <= textW ? sub
+                    : TextFit.ellipsize(sub, new TextFit.Width() {
                 public float of(String s, int a, int b) { return ui.measureText(s, a, b); }
             }, textW);
-            c.drawText(fittedSub, tx, artTop + 53 * d, ui);
+            c.drawText(fittedSub, tx, artTop + 56 * d, ui);
         }
 
         // DX barcode along bottom of film tab
@@ -434,21 +463,40 @@ public class MlOsdView extends View {
         stroke.setColor(0x33FFFFFF);
         c.drawRoundRect(r, 4 * d, 4 * d, stroke);
 
-        float ledH = 54 * d, ledW = Math.min(modW - 24 * d, 76 * d);
-        float ledL = modL + (modW - ledW) / 2f, ledT = cardT + 14 * d;
+        float ledH = 52 * d, ledW = Math.min(modW - 24 * d, 74 * d);
+        float ledL = modL + (modW - ledW) / 2f, ledT = cardT + 12 * d;
         r.set(modL + 10 * d, ledT - 6 * d, modL + modW - 10 * d, ledT + ledH + 6 * d);
         fill.setColor(0xFF030406);
         c.drawRoundRect(r, 3 * d, 3 * d, fill);
         drawSevenSegPair(c, roll.sevenSegText(), ledL, ledT, ledW, ledH, RED);
 
-        float infoY = ledT + ledH + 22 * d;
-        monoBold.setTextSize(10 * d);
+        float infoY = ledT + ledH + 16 * d;
+        monoBold.setTextSize(9.5f * d);
         monoBold.setColor(roll.finished() ? RED : 0xCCFFFFFF);
         String rollTxt = roll.enabled() ? roll.statusBadge() : "ROLL OFF";
         c.drawText(rollTxt, modL + (modW - monoBold.measureText(rollTxt)) / 2f, infoY, monoBold);
 
+        // Live exposure readout (Mode · Shutter · Aperture)
+        ExposureState exp = exposure != null ? exposure : ExposureState.UNKNOWN;
+        if (exp.sceneMode == null && sceneMode != null) {
+            exp = new ExposureState(sceneMode, exp.shutterN, exp.shutterD, exp.aperture, exp.iso);
+        }
+        infoY += 13 * d;
+        monoBold.setTextSize(9.5f * d);
+        monoBold.setColor(CYAN);
+        String expoTxt = ExposureState.modeCode(exp.sceneMode) + " · " + exp.shutterText() + " · " + exp.apertureText();
+        c.drawText(ellipsizeMono(expoTxt, modW - 12 * d), modL + Math.max(6 * d, (modW - monoBold.measureText(expoTxt)) / 2f), infoY, monoBold);
+
+        // ISO / DX sync badge
+        infoY += 13 * d;
+        monoBold.setTextSize(9f * d);
+        monoBold.setColor(roll.dxIsoSync() ? AMBER : 0xCCFFFFFF);
+        String dxTxt = ExposureState.formatIso(exp.iso, roll.dxIsoSync(), FilmRoll.nominalIso(recipe))
+                + (roll.dxIsoSync() ? " · SYNC" : "");
+        c.drawText(dxTxt, modL + (modW - monoBold.measureText(dxTxt)) / 2f, infoY, monoBold);
+
         // Active / Preview LED + EV + Quality
-        infoY += 16 * d;
+        infoY += 13 * d;
         String stateTxt = dirty ? "PREVIEW" : (edited ? "EDITED" : "ACTIVE");
         fill.setColor(dirty ? AMBER : (edited ? CYAN : GREEN));
         float stW = monoBold.measureText(stateTxt);
@@ -458,8 +506,8 @@ public class MlOsdView extends View {
         c.drawText(stateTxt, sx + 10 * d, infoY, monoBold);
 
         if (edit != null && edit.length > Params.R_QUAL) {
-            infoY += 15 * d;
-            mono.setTextSize(9.5f * d);
+            infoY += 13 * d;
+            mono.setTextSize(9f * d);
             mono.setColor(0x88FFFFFF);
             String eq = "EV " + Recipes.evLabel(edit[Params.R_EV]) + "  ·  " + Params.Q_LABEL[edit[Params.R_QUAL]];
             c.drawText(eq, modL + (modW - mono.measureText(eq)) / 2f, infoY, mono);
@@ -467,8 +515,8 @@ public class MlOsdView extends View {
 
         String aebTxt = aebRunning ? "AEB RUN" : MlConfig.aebBadge(cfg.aeb);
         if (aebTxt != null) {
-            infoY += 14 * d;
-            monoBold.setTextSize(9 * d);
+            infoY += 13 * d;
+            monoBold.setTextSize(9f * d);
             monoBold.setColor(AMBER);
             c.drawText(aebTxt, modL + (modW - monoBold.measureText(aebTxt)) / 2f, infoY, monoBold);
         }

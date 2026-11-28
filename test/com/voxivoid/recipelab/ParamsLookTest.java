@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class ParamsLookTest {
 
     @Test void rowsSurviveTheirTextForm() {
-        int[] rows = staged(recipe("Kodak Vision 200T (Asteroid City)"), factoryRows(), Q_FINE);
+        int[] rows = staged(recipe("Kodak Portra 400"), factoryRows(), Q_FINE);
         rows[R_SAT] = -3; rows[R_EV] = -15;
         assertArrayEquals(rows, rowsFrom(rowsText(rows)));
     }
@@ -44,7 +44,7 @@ class ParamsLookTest {
         int[] a = staged(recipe("Cinestill 800T"), factoryRows(), Q_FINE), b = a.clone();
         b[R_KELVIN] = a[R_KELVIN] + 1;
         assertFalse(sameLook(a, b), "kelvin mode: the kelvin row is the look");
-        int[] e = staged(recipe("Sony SH (soft high-key)"), factoryRows(), Q_FINE), f = e.clone();
+        int[] e = staged(new Recipes.Recipe(0, "HighKey", Recipes.LIGHT, -2, -2, 0, Params.WB_AUTO, 0, 1, 0, Recipes.PE_HIGHKEY, 3, 6), factoryRows(), Q_FINE), f = e.clone();
         f[R_SUB] = (e[R_SUB] + 1) % 3;
         assertFalse(sameLook(e, f), "an effect's option is the look");
     }
@@ -73,7 +73,7 @@ class ParamsLookTest {
     // ------------------------------------------------------------ the picture profile rows
     @Test void aProfileRecipeStagesItsLookAndAnyOtherClearsIt() {
         int[] e = factoryRows();
-        Params.stage(recipe("S-Log3 Cine"), e);
+        Params.stage(Recipes.profile("S-Log3 Cine", IspProfiles.SLOG3, IspProfiles.SGAMUT3_CINE), e);
         assertEquals(new IspProfiles.Look(IspProfiles.SLOG3, IspProfiles.SGAMUT3_CINE), Params.look(e));
         assertEquals(Recipes.DRO_OFF, e[R_DRO], "DRO off: nothing reshapes the curve");
         Params.stage(recipe("Velvia"), e);
@@ -111,7 +111,8 @@ class ParamsLookTest {
         assertFalse(sameLook(a, b));
         b[R_PHASE] = 0; b[R_KSLOPE] = 2;
         assertTrue(sameLook(a, b), "a slope with no knee");
-        assertTrue(differsFromRecipe(recipe("S-Log3"), withPhase(recipe("S-Log3"), 1)));
+        Recipes.Recipe slog3 = Recipes.profile("S-Log3", IspProfiles.SLOG3, IspProfiles.SGAMUT3);
+        assertTrue(differsFromRecipe(slog3, withPhase(slog3, 1)));
     }
 
     private static int[] withPhase(Recipes.Recipe r, int phase) {
@@ -152,7 +153,7 @@ class ParamsLookTest {
 
     @Test void aCustomRecipeKeepsTheStagedLook() {
         int[] e = factoryRows();
-        Params.stage(recipe("S-Log3"), e);
+        Params.stage(Recipes.profile("S-Log3", IspProfiles.SLOG3, IspProfiles.SGAMUT3), e);
         e[R_BLACK] = 5; e[R_KSLOPE] = 4;                           // the slope does nothing without a knee
         Recipes.Recipe r = CustomRecipes.recipe("Mine", e);
         assertEquals(new IspProfiles.Look(IspProfiles.SLOG3, IspProfiles.SGAMUT3, 5, 0, IspProfiles.MIDDLE, IspProfiles.KNEE_OFF, 0, 0, 0, 0), r.look);

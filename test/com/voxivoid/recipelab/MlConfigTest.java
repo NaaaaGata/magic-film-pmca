@@ -34,6 +34,7 @@ class MlConfigTest {
         c.stepIntvSec(+1);
         c.stepIntvFrames(-1);
         c.stepAeb(+2);
+        c.stepDialExpo(+1);
 
         MlConfig back = MlConfig.decode(c.encode());
         assertEquals(c.vfStyle, back.vfStyle);
@@ -45,6 +46,7 @@ class MlConfigTest {
         assertEquals(c.intvSecIdx, back.intvSecIdx);
         assertEquals(c.intvFramesIdx, back.intvFramesIdx);
         assertEquals(c.aeb, back.aeb);
+        assertEquals(c.dialExpo, back.dialExpo);
     }
 
     @Test void aebOffsetsClampInsideCameraRange() {

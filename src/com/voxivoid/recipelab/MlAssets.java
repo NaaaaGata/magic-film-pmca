@@ -9,6 +9,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -26,6 +27,8 @@ final class MlAssets {
     private static boolean logoTried;
     private static final Map<Integer, Bitmap> ICONS = new HashMap<Integer, Bitmap>();
     private static final Map<String, Bitmap> FILM_ARTS = new HashMap<String, Bitmap>();
+    private static final Map<String, Bitmap> FILM_THUMBS = new HashMap<String, Bitmap>();
+    private static final Map<String, File> SD_FILMS = new HashMap<String, File>();
 
     private static String activeSdFilmKey;
     private static Bitmap activeSdFilmBmp;
@@ -59,24 +62,38 @@ final class MlAssets {
         return logoBmp;
     }
 
-    /** 35mm film-box + canister artwork: checks RECIPLAB/FILMS on SD card first, then bundled assets/ml/films/. */
+    /** Scans RECIPLAB/FILMS on the SD card once per resume so render/onDraw never stat()s the FUSE filesystem. */
+    static synchronized void refreshSdFilms(File cardRoot) {
+        SD_FILMS.clear();
+        if (cardRoot == null) return;
+        try {
+            File dir = new File(new File(cardRoot, CardLog.DIR), FilmRoll.FILM_SD_SUBDIR);
+            File[] files = dir.isDirectory() ? dir.listFiles() : null;
+            if (files == null) return;
+            for (int i = 0; i < files.length; i++) {
+                File f = files[i];
+                if (f.isFile() && f.length() > 0 && f.length() <= 512 * 1024) {
+                    SD_FILMS.put(f.getName().toUpperCase(Locale.US), f);
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /** 35mm film-box + canister artwork: checks indexed RECIPLAB/FILMS on SD card first, then bundled assets/ml/films/. */
     static synchronized Bitmap filmArt(Context c, Recipes.Recipe r, File cardRoot) {
         if (c == null || r == null) return null;
-        if (cardRoot != null) {
-            File dir = new File(new File(cardRoot, CardLog.DIR), FilmRoll.FILM_SD_SUBDIR);
-            if (dir.isDirectory()) {
-                for (String cand : FilmRoll.sdFilmCandidates(r)) {
-                    File f = new File(dir, cand);
-                    if (f.isFile() && f.length() > 0 && f.length() <= 512 * 1024) {
-                        String key = f.getPath() + ":" + f.lastModified();
-                        if (key.equals(activeSdFilmKey) && activeSdFilmBmp != null) return activeSdFilmBmp;
-                        Bitmap sdBmp = decodeSdFilm(f);
-                        if (sdBmp != null) {
-                            if (activeSdFilmBmp != null) activeSdFilmBmp.recycle();
-                            activeSdFilmKey = key;
-                            activeSdFilmBmp = sdBmp;
-                            return activeSdFilmBmp;
-                        }
+        if (cardRoot != null && !SD_FILMS.isEmpty()) {
+            for (String cand : FilmRoll.sdFilmCandidates(r)) {
+                File f = SD_FILMS.get(cand.toUpperCase(Locale.US));
+                if (f != null) {
+                    String key = f.getPath() + ":" + f.lastModified();
+                    if (key.equals(activeSdFilmKey) && activeSdFilmBmp != null) return activeSdFilmBmp;
+                    Bitmap sdBmp = decodeSdFilm(f);
+                    if (sdBmp != null) {
+                        if (activeSdFilmBmp != null) activeSdFilmBmp.recycle();
+                        activeSdFilmKey = key;
+                        activeSdFilmBmp = sdBmp;
+                        return activeSdFilmBmp;
                     }
                 }
             }
@@ -86,6 +103,22 @@ final class MlAssets {
         Bitmap b = loadPng(c, "ml/films/" + assetKey + ".png");
         FILM_ARTS.put(assetKey, b);
         return b;
+    }
+
+    /** Pre-scaled 64x48 thumbnail for PickerView list rows to avoid software Skia downscaling on every draw. */
+    static synchronized Bitmap filmThumb(Context c, Recipes.Recipe r, File cardRoot) {
+        if (c == null || r == null) return null;
+        String assetKey = FilmRoll.filmArtKey(r);
+        if (FILM_THUMBS.containsKey(assetKey)) return FILM_THUMBS.get(assetKey);
+        Bitmap full = filmArt(c, r, cardRoot);
+        if (full == null || full.getWidth() <= 0 || full.getHeight() <= 0) return null;
+        Bitmap thumb = full;
+        if (full.getWidth() > 72 || full.getHeight() > 54) {
+            try { thumb = Bitmap.createScaledBitmap(full, 64, 48, true); }
+            catch (Throwable ignored) { thumb = full; }
+        }
+        FILM_THUMBS.put(assetKey, thumb);
+        return thumb;
     }
 
     private static Bitmap decodeSdFilm(File f) {

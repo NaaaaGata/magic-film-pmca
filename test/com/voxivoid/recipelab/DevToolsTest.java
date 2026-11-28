@@ -33,8 +33,8 @@ class DevToolsTest {
     }
 
     @Test void theSampleRowNamesTheWholeTable() {
-        assertEquals("Shoot samples — 89 recipes", DevTools.rowLabel(DevTools.ROW_SAMPLES, false, 0));
-        assertEquals(89, Recipes.ALL.length, "the label counts the table, so the table is what it must count");
+        assertEquals("Shoot samples — 20 recipes", DevTools.rowLabel(DevTools.ROW_SAMPLES, false, 0));
+        assertEquals(20, Recipes.ALL.length, "the label counts the table, so the table is what it must count");
     }
 
     @Test void oneTurnOfTheMenuVisitsEveryRowItDefines() {
@@ -85,8 +85,22 @@ class DevToolsTest {
         assertEquals("No keys", DevTools.tabRowValue(DevTools.TAB_OVL, DevTools.OVL_PANEL, roll, ml, Params.OV_QUIET, Lang.AUTO, cur));
         assertEquals("Label", DevTools.tabRowValue(DevTools.TAB_OVL, DevTools.OVL_PANEL, roll, ml, Params.OV_PILL, Lang.AUTO, cur));
         assertEquals("Hidden", DevTools.tabRowValue(DevTools.TAB_OVL, DevTools.OVL_PANEL, roll, ml, Params.OV_HIDDEN, Lang.AUTO, cur));
+        assertEquals("off", DevTools.tabRowValue(DevTools.TAB_FILM, DevTools.FILM_DX_ISO, roll, ml, Params.OV_FULL, Lang.AUTO, cur));
+        assertEquals(DevTools.DOT_OFF, DevTools.tabRowDot(DevTools.TAB_FILM, DevTools.FILM_DX_ISO, roll, ml, Params.OV_FULL, cur, cur, false));
+        roll.setDxIsoSync(true);
+        assertEquals("on", DevTools.tabRowValue(DevTools.TAB_FILM, DevTools.FILM_DX_ISO, roll, ml, Params.OV_FULL, Lang.AUTO, cur));
+        assertEquals(DevTools.DOT_ON, DevTools.tabRowDot(DevTools.TAB_FILM, DevTools.FILM_DX_ISO, roll, ml, Params.OV_FULL, cur, cur, false));
         assertEquals("Auto", DevTools.tabRowValue(DevTools.TAB_SYS, DevTools.SYS_LANG, roll, ml, Params.OV_FULL, Lang.AUTO, cur));
         assertEquals("日本語", DevTools.tabRowValue(DevTools.TAB_SYS, DevTools.SYS_LANG, roll, ml, Params.OV_FULL, Lang.JA, cur));
+
+        ExposureState exp = new ExposureState(ExposureState.MODE_M, 1, 250, 280, 400);
+        assertEquals("M", DevTools.tabRowValue(DevTools.TAB_EXPO, DevTools.EXPO_MODE, roll, ml, Params.OV_FULL, Lang.EN, cur, exp, 400));
+        assertEquals("1/250", DevTools.tabRowValue(DevTools.TAB_EXPO, DevTools.EXPO_SHUTTER, roll, ml, Params.OV_FULL, Lang.EN, cur, exp, 400));
+        assertEquals("F2.8", DevTools.tabRowValue(DevTools.TAB_EXPO, DevTools.EXPO_APERTURE, roll, ml, Params.OV_FULL, Lang.EN, cur, exp, 400));
+        assertEquals("DX 400", DevTools.tabRowValue(DevTools.TAB_EXPO, DevTools.EXPO_ISO, roll, ml, Params.OV_FULL, Lang.EN, cur, exp, 400));
+        assertEquals("Auto (F/SS)", DevTools.tabRowValue(DevTools.TAB_EXPO, DevTools.EXPO_DIAL, roll, ml, Params.OV_FULL, Lang.EN, cur, exp, 400));
+        assertEquals(DevTools.DOT_ON, DevTools.tabRowDot(DevTools.TAB_EXPO, DevTools.EXPO_SHUTTER, roll, ml, Params.OV_FULL, cur, cur, false, exp));
+        assertEquals(DevTools.DOT_ON, DevTools.tabRowDot(DevTools.TAB_EXPO, DevTools.EXPO_APERTURE, roll, ml, Params.OV_FULL, cur, cur, false, exp));
     }
 
     @Test void tabsAndTabRowsWrapInBothDirections() {
@@ -325,7 +339,7 @@ class DevToolsTest {
     }
 
     @Test void aLineIsFrameRecipeBrandValues() {
-        assertEquals("01" + DevTools.SEP + "FACTORY (ST)" + DevTools.SEP + "Sony" + DevTools.SEP + Recipes.ALL[0].summary(),
+        assertEquals("01" + DevTools.SEP + "Kodak Portra 400" + DevTools.SEP + "Kodak" + DevTools.SEP + Recipes.ALL[0].summary(),
                 DevTools.manifestLine(1, 0));
         assertTrue(DevTools.manifestLine(10, 9).startsWith("10" + DevTools.SEP), "frames past nine are not padded further");
     }

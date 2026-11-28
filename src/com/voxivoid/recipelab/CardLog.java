@@ -5,9 +5,9 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.text.SimpleDateFormat;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.Calendar;
-import java.util.Date;
 import java.util.GregorianCalendar;
 import java.util.TimeZone;
 import java.util.List;
@@ -57,6 +57,12 @@ final class CardLog {
         return head + String.valueOf(msg).replace("\n", "\n" + spaces(head.length())) + "\n";
     }
 
+    private static final TimeZone UTC = TimeZone.getTimeZone("UTC");
+    private static boolean timeUtilTried;
+    private static Method timeCalMethod, timeTzMethod;
+    private static Class<?> calClass, tzClass;
+    private static Field fYear, fMonth, fDay, fHour, fMinute, fSecond, fGmtDiff, fSummerDiff;
+
     /**
      * The time the camera shows. Its Android clock is never set — an A6000 log read 1970-01-01 — so the time comes
      * from Sony's TimeUtil, by reflection as in {@link KeyProbe}: a UTC calendar plus the zone and summer-time offsets
@@ -64,27 +70,57 @@ final class CardLog {
      */
     static String now() {
         try {
-            Class<?> tu = Class.forName("com.sony.scalar.sysutil.TimeUtil");
-            Object cal = tu.getMethod("getCurrentCalendar").invoke(null), tz = tu.getMethod("getCurrentTimeZone").invoke(null);
-            return stamp(field(cal, "year"), field(cal, "month"), field(cal, "day"), field(cal, "hour"), field(cal, "minute"),
-                    field(cal, "second"), field(tz, "gmtDiff") + field(tz, "summerTimeDiff"));
-        } catch (Throwable t) {
-            return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date());
-        }
+            if (!timeUtilTried) {
+                timeUtilTried = true;
+                Class<?> tu = Class.forName("com.sony.scalar.sysutil.TimeUtil");
+                timeCalMethod = tu.getMethod("getCurrentCalendar");
+                timeTzMethod = tu.getMethod("getCurrentTimeZone");
+            }
+            if (timeCalMethod != null && timeTzMethod != null) {
+                Object cal = timeCalMethod.invoke(null), tz = timeTzMethod.invoke(null);
+                if (cal.getClass() != calClass) {
+                    Class<?> cc = cal.getClass();
+                    fYear = cc.getField("year"); fMonth = cc.getField("month"); fDay = cc.getField("day");
+                    fHour = cc.getField("hour"); fMinute = cc.getField("minute"); fSecond = cc.getField("second");
+                    calClass = cc;
+                }
+                if (tz.getClass() != tzClass) {
+                    Class<?> tc = tz.getClass();
+                    fGmtDiff = tc.getField("gmtDiff"); fSummerDiff = tc.getField("summerTimeDiff");
+                    tzClass = tc;
+                }
+                return stamp(fYear.getInt(cal), fMonth.getInt(cal), fDay.getInt(cal),
+                        fHour.getInt(cal), fMinute.getInt(cal), fSecond.getInt(cal),
+                        fGmtDiff.getInt(tz) + fSummerDiff.getInt(tz));
+            }
+        } catch (Throwable ignored) {}
+        return formatCal(new GregorianCalendar());
     }
 
     /** a UTC date and time (month 1–12) shifted by the camera's offset in minutes */
     static String stamp(int year, int month, int day, int hour, int minute, int second, int offsetMinutes) {
-        Calendar c = new GregorianCalendar(TimeZone.getTimeZone("UTC"));
+        Calendar c = new GregorianCalendar(UTC);
         c.clear();
         c.set(year, month - 1, day, hour, minute, second);
         c.add(Calendar.MINUTE, offsetMinutes);
-        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
-        f.setTimeZone(TimeZone.getTimeZone("UTC"));
-        return f.format(c.getTime());
+        return formatCal(c);
     }
 
-    private static int field(Object o, String name) throws Exception { return o.getClass().getField(name).getInt(o); }
+    private static String formatCal(Calendar c) {
+        int y = c.get(Calendar.YEAR), mo = c.get(Calendar.MONTH) + 1, d = c.get(Calendar.DAY_OF_MONTH);
+        int h = c.get(Calendar.HOUR_OF_DAY), mi = c.get(Calendar.MINUTE), s = c.get(Calendar.SECOND);
+        char[] buf = new char[19];
+        put2(buf, 0, y / 100); put2(buf, 2, y % 100);
+        buf[4] = '-'; put2(buf, 5, mo); buf[7] = '-'; put2(buf, 8, d);
+        buf[10] = ' '; put2(buf, 11, h); buf[13] = ':'; put2(buf, 14, mi); buf[16] = ':'; put2(buf, 17, s);
+        return new String(buf);
+    }
+
+    private static void put2(char[] buf, int off, int v) {
+        int x = v < 0 ? 0 : v % 100;
+        buf[off] = (char) ('0' + x / 10);
+        buf[off + 1] = (char) ('0' + x % 10);
+    }
 
     /** what each opening of the app writes first: the body, the build and the mode dial, so a log needs no other context */
     static String header(String model, String firmware, String platform, String android, String version, String keys, String mode) {

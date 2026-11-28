@@ -14,8 +14,12 @@ import org.junit.jupiter.api.Test;
 class ParamsWritesTest {
 
     private static List<Write> writesFromFactory(String recipe, int baseQuality) {
+        return writesFromFactory(Fixtures.recipe(recipe), baseQuality);
+    }
+
+    private static List<Write> writesFromFactory(Recipes.Recipe recipe, int baseQuality) {
         int[] cur = factoryRows();
-        int[] edit = staged(Fixtures.recipe(recipe), cur, baseQuality);
+        int[] edit = staged(recipe, cur, baseQuality);
         return writes(cur, edit, storedSub(factoryStore(), edit));
     }
 
@@ -23,8 +27,8 @@ class ParamsWritesTest {
         int[] cur = factoryRows();
         assertEquals(0, dirtyRows(cur, cur.clone(), 0));
         assertTrue(writes(cur, cur.clone(), 0).isEmpty());
-        // the Factory recipe on a factory camera is the same thing
-        assertTrue(writesFromFactory("FACTORY (ST)", Q_FINE).isEmpty());
+        // the Factory look on a factory camera is the same thing
+        assertTrue(writesFromFactory(Recipes.FACTORY_LOOK, Q_FINE).isEmpty());
     }
 
     @Test void portra400FromFactory() {
@@ -45,14 +49,15 @@ class ParamsWritesTest {
     @Test void anyRecipeSwitchesOffAPictureProfileLeftOn() {
         // older matrix recipes stored PP3; on bodies with a Picture Profile menu it overrides Creative Style (#38)
         int[] cur = factoryRows(); cur[R_PP] = 1;
-        int[] edit = staged(Fixtures.recipe("FACTORY (ST)"), cur, Q_FINE);
+        int[] edit = staged(Recipes.FACTORY_LOOK, cur, Q_FINE);
         assertEquals(Arrays.asList(w(ID_PP_NO, 0)), writes(cur, edit, 0));
     }
 
     @Test void eternaWritesBothDroBytes() {
+        Recipes.Recipe dro3 = new Recipes.Recipe(0, "DRO3", Recipes.NEUTRAL, -3, -2, -1, Params.WB_AUTO, 0, 0, 0, 0, -1, 3);
         assertEquals(Arrays.asList(w(ID_STYLE, Recipes.NEUTRAL), w(ID_SAT, -3), w(ID_CON, -2), w(ID_SHARP, -1),
                 w(ID_EV, -1), w(ID_EV2, -1), w(ID_DRO, 4), w(ID_DRO_LVL, 4)),
-                writesFromFactory("Eterna", Q_FINE));
+                writesFromFactory(dro3, Q_FINE));
     }
 
     @Test void droOffIsZeroWithLevelOne() {
@@ -62,23 +67,24 @@ class ParamsWritesTest {
     }
 
     @Test void switchingToKelvinWritesTheColourTemperaturePairEvenWhenFineTuneIsUnchanged() {
-        // Acros +R: mono, HC Mono effect, 2500K, no fine tune -- the K pair must still be written or the camera applies stale AWB values
+        // Cinestill 50D: 5500K, A-B=-1, G-M=-1 -- the K pair must be written or the camera applies stale AWB values
+        Recipes.Recipe hc = new Recipes.Recipe(0, "HC Mono K", Recipes.MONO, 0, 0, 0, Params.WB_KELVIN, 2500, 0, 0, Recipes.PE_HCMONO, 0, 6);
         assertEquals(Arrays.asList(
                 w(ID_STYLE, Recipes.MONO),
                 w(ID_PE, Recipes.PE_HCMONO),
                 w(ID_WB_MODE, WB_KELVIN), w(ID_WB_TEMP, 25),
                 w(ID_WB_AB, 0), w(ID_WB_AB_K, 0),
                 w(ID_WB_GM, 0), w(ID_WB_GM_K, 0)),
-                writesFromFactory("Acros +R (red filter)", Q_FINE));
+                writesFromFactory(hc, Q_FINE));
     }
 
     @Test void anEffectOverARawBaseAlsoSwitchesTheCameraToJpegFine() {
-        List<Write> ws = writesFromFactory("Acros +R (red filter)", Q_RAW);
+        List<Write> ws = writesFromFactory("Polaroid / Instax", Q_RAW);
         // cur says JPEG Fine (factoryRows), the staged quality is JPEG Fine too -- no quality write
         assertFalse(ws.contains(w(ID_QFMT, 0)));
 
         int[] cur = factoryRows(); cur[R_QUAL] = Q_RAW;
-        int[] edit = staged(Fixtures.recipe("Acros +R (red filter)"), cur, Q_RAW);
+        int[] edit = staged(Fixtures.recipe("Polaroid / Instax"), cur, Q_RAW);
         assertEquals(Q_FINE, edit[R_QUAL]);
         ws = writes(cur, edit, 0);
         assertEquals(Arrays.asList(w(ID_QFMT, 0), w(ID_QFMT2, 0), w(ID_QJPG, 1), w(ID_QJPG2, 1)), ws.subList(ws.size() - 4, ws.size()),
@@ -94,7 +100,8 @@ class ParamsWritesTest {
 
     @Test void theSubParameterGoesToTheStagedEffectsSlot() {
         int[] cur = factoryRows();
-        int[] edit = staged(Fixtures.recipe("Sony SH (soft high-key)"), cur, Q_FINE); edit[R_SUB] = 2;   // green tint; no recipe ships a non-zero sub today
+        Recipes.Recipe sh = new Recipes.Recipe(0, "HighKey", Recipes.LIGHT, -2, -2, 0, Params.WB_AUTO, 0, 1, 0, Recipes.PE_HIGHKEY, 3, 6);
+        int[] edit = staged(sh, cur, Q_FINE); edit[R_SUB] = 2;   // green tint
         List<Write> ws = writes(cur, edit, 0);
         assertTrue(ws.contains(w(0x010709d8, 2)), "green tint of Soft High-key: " + ws);
         assertTrue(ws.contains(w(ID_PE, Recipes.PE_HIGHKEY)));
@@ -136,9 +143,9 @@ class ParamsWritesTest {
 
     @Test void stagingAKelvinRecipeConvertsToHundreds() {
         int[] edit = factoryRows();
-        Params.stage(Fixtures.recipe("Acros +Ye (yellow filter)"), edit);
+        Params.stage(Fixtures.recipe("Cinestill 800T"), edit);
         assertEquals(WB_KELVIN, edit[R_WBMODE]);
-        assertEquals(40, edit[R_KELVIN]);
+        assertEquals(32, edit[R_KELVIN]);
     }
 
     /** Store every recipe over a factory camera, read the store back: it must say what was staged. */
@@ -160,21 +167,21 @@ class ParamsWritesTest {
     /** Scroll through the whole table storing each recipe on top of the previous one, then back to factory. */
     @Test void storingRecipesOnTopOfEachOtherNeverLeavesAStaleByteBehind() {
         Map<Integer, Integer> store = factoryStore();
-        int[] path = new int[Recipes.ALL.length + 1];
-        for (int i = 0; i < Recipes.ALL.length; i++) path[i] = i;
-        path[Recipes.ALL.length] = 0;
-        for (int i : path) {
+        java.util.List<Recipes.Recipe> path = new java.util.ArrayList<Recipes.Recipe>(java.util.Arrays.asList(Recipes.ALL));
+        path.add(Recipes.FACTORY_LOOK);
+        for (int i = 0; i < path.size(); i++) {
+            Recipes.Recipe r = path.get(i);
             int[] cur = load(store);
-            int[] edit = staged(Recipes.ALL[i], cur, Q_FINE);
+            int[] edit = staged(r, cur, Q_FINE);
             apply(store, writes(cur, edit, storedSub(store, edit))); storeLook(store, edit);
             int[] back = load(store);
-            assertArrayEquals(edit, back, Recipes.ALL[i].name + " after " + (i > 0 ? Recipes.ALL[i - 1].name : "factory"));
+            assertArrayEquals(edit, back, r.name + " after " + (i > 0 ? path.get(i - 1).name : "factory"));
             // and a second ENTER has nothing left to do
-            assertEquals(0, dirtyRows(back, edit, storedSub(store, edit)), Recipes.ALL[i].name + " still dirty after storing");
+            assertEquals(0, dirtyRows(back, edit, storedSub(store, edit)), r.name + " still dirty after storing");
         }
         // back at the factory look -- except the colour temperature on the dial, which an AWB recipe leaves as the
-        // last kelvin recipe set it (Classic Cinema, 6000K); the Factory recipe says "auto", not "5500K"
-        int[] expected = factoryRows(); expected[R_KELVIN] = 60;
+        // last kelvin recipe set it (Cinestill 50D, 5500K); the Factory look says "auto", not "5500K"
+        int[] expected = factoryRows(); expected[R_KELVIN] = 55;
         assertArrayEquals(expected, load(store), "back at the factory look");
     }
 

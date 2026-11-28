@@ -72,8 +72,39 @@ class FilmRollTest {
 
         FilmRoll empty = FilmRoll.decode(null);
         assertFalse(empty.enabled());
+        assertFalse(empty.dxIsoSync());
         FilmRoll bad = FilmRoll.decode("bad;data");
         assertFalse(bad.enabled());
+
+        FilmRoll legacy = FilmRoll.decode("1;3;1;Velvia");
+        assertEquals(FilmRoll.EXP_12, legacy.mode());
+        assertEquals(3, legacy.shot());
+        assertFalse(legacy.dxIsoSync());
+
+        r.setDxIsoSync(true);
+        r.setMode(FilmRoll.OFF);
+        FilmRoll syncOffRoll = FilmRoll.decode(r.encode());
+        assertFalse(syncOffRoll.enabled());
+        assertTrue(syncOffRoll.dxIsoSync());
+    }
+
+    @Test void nominalDxIsoAndCameraSnapping() {
+        assertEquals(400, FilmRoll.nominalIso(Fixtures.recipe("Kodak Portra 400")));
+        assertEquals(50, FilmRoll.nominalIso(Fixtures.recipe("Velvia")));
+        assertEquals(64, FilmRoll.nominalIso(Fixtures.recipe("Kodachrome 64")));
+        assertEquals(800, FilmRoll.nominalIso(Fixtures.recipe("Cinestill 800T")));
+        assertEquals(3200, FilmRoll.nominalIso(Fixtures.recipe("Ilford Delta 3200")));
+        assertEquals(1600, FilmRoll.nominalIso(CustomRecipes.renamed(Recipes.FACTORY_LOOK, "Night 1600")));
+        assertEquals(400, FilmRoll.nominalIso(CustomRecipes.renamed(Recipes.FACTORY_LOOK, "Custom Look")));
+
+        java.util.List<Integer> a7Isos = java.util.Arrays.asList(0, 50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 640, 800, 1600, 3200);
+        assertEquals(0, FilmRoll.resolveCameraIso(0, a7Isos));
+        assertEquals(64, FilmRoll.resolveCameraIso(64, a7Isos));
+        assertEquals(160, FilmRoll.resolveCameraIso(160, a7Isos));
+        assertEquals(400, FilmRoll.resolveCameraIso(400, a7Isos));
+        java.util.List<Integer> min100 = java.util.Arrays.asList(0, 100, 200, 400, 800);
+        assertEquals(100, FilmRoll.resolveCameraIso(50, min100));
+        assertEquals(200, FilmRoll.resolveCameraIso(160, min100));
     }
 
     @Test void everyBuiltInRecipeMapsToExistingFilmArtworkPng() throws Exception {

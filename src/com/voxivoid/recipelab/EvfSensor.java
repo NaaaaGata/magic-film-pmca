@@ -17,12 +17,13 @@ final class EvfSensor {
         void onEvfChanged(boolean inEvf);
     }
 
-    private static final int POLL_MS = 300;
+    private static final int POLL_MS = 450;
 
     private Handler handler;
     private Listener listener;
     private Object displayManager;
     private Method getActiveMethod;
+    private Method finishMethod;
     private String finderId = "DEVICE_ID_FINDER";
     private boolean started = false;
     private boolean lastEvf = false;
@@ -55,9 +56,11 @@ final class EvfSensor {
             } catch (Throwable ignored) {}
             displayManager = dmClass.getConstructor().newInstance();
             getActiveMethod = dmClass.getMethod("getActiveDevice");
+            finishMethod = dmClass.getMethod("finish");
         } catch (Throwable ignored) {
             displayManager = null;
             getActiveMethod = null;
+            finishMethod = null;
         }
         boolean initial = queryEvf();
         if (initial != lastEvf) {
@@ -71,7 +74,7 @@ final class EvfSensor {
         try {
             if (displayManager != null && getActiveMethod != null) {
                 Object dev = getActiveMethod.invoke(displayManager);
-                if (finderId.equals(String.valueOf(dev))) return true;
+                if (dev != null) return finderId.equals(String.valueOf(dev));
             }
         } catch (Throwable ignored) {}
         return Boolean.TRUE.equals(KeyProbe.isDown(Keys.K_FINDER));
@@ -84,10 +87,15 @@ final class EvfSensor {
         handler = null;
         listener = null;
         Object dm = displayManager;
+        Method fin = finishMethod;
         displayManager = null;
         getActiveMethod = null;
+        finishMethod = null;
         if (dm != null) {
-            try { dm.getClass().getMethod("finish").invoke(dm); } catch (Throwable ignored) {}
+            try {
+                if (fin != null) fin.invoke(dm);
+                else dm.getClass().getMethod("finish").invoke(dm);
+            } catch (Throwable ignored) {}
         }
     }
 }

@@ -317,7 +317,11 @@ public class MenuView extends View {
         c.drawText(ellipsize(text, big, width), x, baseline, big);
     }
 
-    private static String ellipsize(String s, Paint p, float max) { return TextFit.ellipsize(s, width(p), max); }
+    private static String ellipsize(String s, Paint p, float max) {
+        if (s == null || s.isEmpty()) return "";
+        if (p.measureText(s) <= max) return s;
+        return TextFit.ellipsize(s, width(p), max);
+    }
     private int wrap(String s, Paint p, float max, int maxLines) { return TextFit.wrap(s, width(p), max, wrapped, maxLines); }
 
     private static TextFit.Width width(final Paint p) {
@@ -489,6 +493,20 @@ public class MenuView extends View {
                 c.drawLine(cx, cy - s * 0.9f, cx, cy - s * 0.65f, glyph);
                 c.drawLine(cx + s * 0.6f, cy - s * 0.2f, cx + s, cy - s * 0.2f, glyph);
                 return;
+            case DevTools.IC_DX:
+                box.set(cx - s * 0.85f, cy - s * 0.7f, cx + s * 0.85f, cy + s * 0.7f);
+                c.drawRoundRect(box, 1.5f * d, 1.5f * d, glyph);
+                glyph.setStyle(Paint.Style.FILL);
+                for (int row = 0; row < 2; row++) {
+                    for (int col = 0; col < 3; col++) {
+                        if ((row + col) % 2 == 0) {
+                            float kx = cx - s * 0.45f + col * s * 0.45f;
+                            float ky = cy - s * 0.25f + row * s * 0.5f;
+                            c.drawRect(kx - s * 0.14f, ky - s * 0.14f, kx + s * 0.14f, ky + s * 0.14f, glyph);
+                        }
+                    }
+                }
+                return;
             case DevTools.IC_FINDER:
                 box.set(cx - s, cy - s * 0.7f, cx + s, cy + s * 0.7f);
                 c.drawRect(box, glyph);
@@ -558,6 +576,43 @@ public class MenuView extends View {
                 glyph.setStyle(Paint.Style.FILL);
                 box.set(cx - s * 0.85f, cy - s * 0.85f, cx + s * 0.85f, cy + s * 0.85f);
                 c.drawArc(box, -90, 180, true, glyph);
+                return;
+            case DevTools.IC_PASM:
+                c.drawCircle(cx, cy, s * 0.85f, glyph);
+                c.drawLine(cx, cy - s * 0.85f, cx, cy - s * 0.35f, glyph);
+                c.drawLine(cx - s * 0.4f, cy - s * 0.4f, cx + s * 0.4f, cy + s * 0.4f, glyph);
+                return;
+            case DevTools.IC_SHUTTER:
+                box.set(cx - s * 0.85f, cy - s * 0.7f, cx + s * 0.85f, cy + s * 0.7f);
+                c.drawRect(box, glyph);
+                c.drawLine(cx - s * 0.45f, cy - s * 0.7f, cx + s * 0.15f, cy + s * 0.7f, glyph);
+                c.drawLine(cx - s * 0.05f, cy - s * 0.7f, cx + s * 0.55f, cy + s * 0.7f, glyph);
+                return;
+            case DevTools.IC_APERTURE:
+                c.drawCircle(cx, cy, s * 0.85f, glyph);
+                c.drawCircle(cx, cy, s * 0.35f, glyph);
+                for (int k = 0; k < 6; k++) {
+                    double a = Math.toRadians(k * 60);
+                    double b = Math.toRadians(k * 60 + 50);
+                    c.drawLine(cx + (float) Math.cos(a) * s * 0.35f, cy + (float) Math.sin(a) * s * 0.35f,
+                            cx + (float) Math.cos(b) * s * 0.85f, cy + (float) Math.sin(b) * s * 0.85f, glyph);
+                }
+                return;
+            case DevTools.IC_ISO:
+                box.set(cx - s * 0.9f, cy - s * 0.65f, cx + s * 0.9f, cy + s * 0.65f);
+                c.drawRoundRect(box, 1.5f * d, 1.5f * d, glyph);
+                glyph.setStyle(Paint.Style.FILL);
+                c.drawCircle(cx - s * 0.42f, cy, d * 1.1f, glyph);
+                c.drawCircle(cx, cy, d * 1.1f, glyph);
+                c.drawCircle(cx + s * 0.42f, cy, d * 1.1f, glyph);
+                return;
+            case DevTools.IC_DIAL:
+                box.set(cx - s * 0.9f, cy - s * 0.35f, cx + s * 0.9f, cy + s * 0.45f);
+                c.drawRoundRect(box, 1.5f * d, 1.5f * d, glyph);
+                for (int k = -2; k <= 2; k++) {
+                    float kx = cx + k * s * 0.32f;
+                    c.drawLine(kx, cy - s * 0.35f, kx, cy + s * 0.45f, glyph);
+                }
                 return;
         }
     }

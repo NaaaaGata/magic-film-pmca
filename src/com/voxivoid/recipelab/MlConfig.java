@@ -45,6 +45,9 @@ final class MlConfig {
     static final int AEB_OFF = 0, AEB_07 = 1, AEB_10 = 2, AEB_20 = 3, AEB_COUNT = 4;
     static final int[] AEB_THIRDS = { 0, 2, 3, 6 };
 
+    // Top-dial exposure control on live view (Auto = active when body has separate rear wheel)
+    static final int DIAL_EXPO_AUTO = 0, DIAL_EXPO_ON = 1, DIAL_EXPO_OFF = 2, DIAL_EXPO_COUNT = 3;
+
     int vfStyle = VF_ML_OSD;
     int evfMode = EVF_CLEAN;
     int crop = CROP_OFF;
@@ -54,6 +57,7 @@ final class MlConfig {
     int intvSecIdx = INTV_SEC_DEFAULT;
     int intvFramesIdx = INTV_FRAMES_DEFAULT;
     int aeb = AEB_OFF;
+    int dialExpo = DIAL_EXPO_AUTO;
 
     private String[] sdCrops = new String[0];
     private String customCrop = "";
@@ -92,6 +96,7 @@ final class MlConfig {
     void stepIntvSec(int dir) { intvSecIdx = wrap(intvSecIdx, dir, INTV_SEC.length); }
     void stepIntvFrames(int dir) { intvFramesIdx = wrap(intvFramesIdx, dir, INTV_FRAMES.length); }
     void stepAeb(int dir) { aeb = wrap(aeb, dir, AEB_COUNT); }
+    void stepDialExpo(int dir) { dialExpo = wrap(dialExpo, dir, DIAL_EXPO_COUNT); }
 
     int intvSeconds() { return INTV_SEC[clamp(intvSecIdx, INTV_SEC.length, INTV_SEC_DEFAULT)]; }
     int intvFrames() { return INTV_FRAMES[clamp(intvFramesIdx, INTV_FRAMES.length, INTV_FRAMES_DEFAULT)]; }
@@ -214,6 +219,14 @@ final class MlConfig {
         }
     }
 
+    static String dialExpoLabel(int mode) {
+        switch (clamp(mode, DIAL_EXPO_COUNT, DIAL_EXPO_AUTO)) {
+            case DIAL_EXPO_ON: return Lang.t("value_on");
+            case DIAL_EXPO_OFF: return Lang.t("value_off");
+            default: return Lang.t("ml_dial_auto");
+        }
+    }
+
     static String cropLabel(int crop) {
         switch (clamp(crop, CROP_COUNT, CROP_OFF)) {
             case CROP_239: return "2.39 Scope";
@@ -283,7 +296,7 @@ final class MlConfig {
     String encode() {
         String safeCustom = customCrop.replace(';', '_');
         return vfStyle + ";" + crop + ";" + cropMask + ";" + grid + ";" + safe + ";"
-                + intvSecIdx + ";" + intvFramesIdx + ";" + aeb + ";" + safeCustom + ";" + evfMode;
+                + intvSecIdx + ";" + intvFramesIdx + ";" + aeb + ";" + safeCustom + ";" + evfMode + ";" + dialExpo;
     }
 
     static MlConfig decode(String s) {
@@ -301,6 +314,7 @@ final class MlConfig {
             if (p.length >= 8 && !p[7].isEmpty()) c.aeb = clamp(Integer.parseInt(p[7].trim()), AEB_COUNT, AEB_OFF);
             if (p.length >= 9) c.customCrop = p[8].trim();
             if (p.length >= 10 && !p[9].isEmpty()) c.evfMode = clamp(Integer.parseInt(p[9].trim()), EVF_COUNT, EVF_CLEAN);
+            if (p.length >= 11 && !p[10].isEmpty()) c.dialExpo = clamp(Integer.parseInt(p[10].trim()), DIAL_EXPO_COUNT, DIAL_EXPO_AUTO);
             if (c.crop >= CROP_COUNT && c.customCrop.isEmpty()) c.crop = CROP_OFF;
         } catch (NumberFormatException ignored) {
             return new MlConfig();

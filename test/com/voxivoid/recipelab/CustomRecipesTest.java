@@ -55,7 +55,8 @@ class CustomRecipesTest {
     }
 
     @Test void theFileReadsLikeTheChips() {
-        String text = RecipeFormats.write(mine("Golden Hour", "Kodak Vision 200T (Asteroid City)"), "ILCE-6000");
+        Recipes.Recipe k5 = new Recipes.Recipe(0, "K5", Recipes.NEUTRAL, -2, -3, 0, Params.WB_KELVIN, 5000, 2, 3, 0, 1, 3);
+        String text = RecipeFormats.write(CustomRecipes.renamed(k5, "Golden Hour"), "ILCE-6000");
         assertTrue(text.startsWith("# Recipe Lab custom recipe"), text);
         for (String line : new String[] { "format: 2", "family: sony-creative-style", "name: \"Golden Hour\"", "made-on: \"ILCE-6000\"", "style: neutral",
                 "saturation: -2", "contrast: -3", "effect: off", "white-balance: 5000K", "amber-blue: +2",
@@ -65,7 +66,7 @@ class CustomRecipesTest {
     }
 
     @Test void anEffectWritesItsOptionByName() {
-        Recipes.Recipe r = mine("Pink", "Sony SH (soft high-key)");
+        Recipes.Recipe r = new Recipes.Recipe(Recipes.CUSTOM, "Pink", Recipes.LIGHT, -2, -2, 0, Params.WB_AUTO, 0, 1, 0, Recipes.PE_HIGHKEY, 3, 6);
         String text = RecipeFormats.write(r, null);
         assertTrue(text.contains("\neffect: soft-high-key"), text);
         assertTrue(text.contains("\neffect-option: blue"), text);
@@ -74,7 +75,7 @@ class CustomRecipesTest {
 
     @Test void aMinimalHandWrittenFileTakesTheFactoryLookForWhatItLeavesOut() {
         Recipes.Recipe r = parse("name: Plain\n");
-        assertSameLook(CustomRecipes.renamed(Recipes.ALL[Recipes.FACTORY], "Plain"), r);
+        assertSameLook(CustomRecipes.renamed(Recipes.FACTORY_LOOK, "Plain"), r);
         assertEquals("Mine", RecipeFormats.parse("style: vivid", "Mine.YML").recipe.name, "no name line: the file's name");
     }
 
@@ -108,7 +109,7 @@ class CustomRecipesTest {
     }
 
     @Test void aRecipeWithAProfileIsWrittenInTheNewestFormat() {
-        Recipes.Recipe r = CustomRecipes.renamed(Recipes.ALL[Fixtures.indexOf("S-Log3")], "x");
+        Recipes.Recipe r = Recipes.profile("x", IspProfiles.SLOG3, IspProfiles.SGAMUT3);
         assertTrue(RecipeFormats.write(r, null).contains("\nformat: " + RecipeFormats.current().version() + "\n"));
     }
 
@@ -379,7 +380,7 @@ class CustomRecipesTest {
     // ---- what mutation testing found unasserted
     /** the factory look under a name, with one value replaced: {field: value} */
     private static Recipes.Recipe with(String field, int v) {
-        Recipes.Recipe f = Recipes.ALL[Recipes.FACTORY];
+        Recipes.Recipe f = Recipes.FACTORY_LOOK;
         int style = f.style, sat = f.sat, con = f.con, sharp = f.sharp, wb = f.wbMode, k = f.kelvin, ab = f.ab, gm = f.gm, pe = f.pe, ev = f.ev, dro = f.dro, sub = f.sub;
         switch (field) {
             case "sat": sat = v; break; case "con": con = v; break; case "sharp": sharp = v; break;

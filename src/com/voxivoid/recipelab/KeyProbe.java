@@ -1,5 +1,6 @@
 package com.voxivoid.recipelab;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
@@ -19,6 +20,10 @@ final class KeyProbe {
 
     private static final String INPUT = "com.sony.scalar.sysutil.ScalarInput", PROPS = "com.sony.scalar.sysutil.ScalarProperties";
     private static final Map<Integer, Boolean> HAS = new HashMap<Integer, Boolean>();
+    private static Method getKeyStatusMethod, getKeyLogicMethod, propGetStringMethod, propGetFwMethod;
+    private static boolean propsTried, fwTried, logicTried, statusTried;
+    private static Class<?> cachedStatusClass;
+    private static Field validField, statusField;
 
     /** the keys the logger and About report on, in display order */
     static final int[] REPORTED = { Keys.K_FN, Keys.K_AEL, Keys.K_DISP, Keys.K_C1, Keys.K_DELETE, Keys.K_SK2, Keys.K_PLAY,
@@ -27,7 +32,8 @@ final class KeyProbe {
     /** whether the body has the key: TRUE, FALSE, or null when the camera would not say. Asked once per key. */
     static synchronized Boolean has(int scan) {
         if (HAS.containsKey(scan)) return HAS.get(scan);
-        Integer valid = statusField(scan, "valid");
+        Object s = keyStatus(scan);
+        Integer valid = statusInt(s, true);
         Boolean v = valid == null ? null : Boolean.valueOf(valid == 1);
         HAS.put(scan, v);
         return v;
@@ -35,15 +41,22 @@ final class KeyProbe {
 
     /** whether the key is held right now: null when the camera would not say, or does not know the key */
     static Boolean isDown(int scan) {
-        Integer valid = statusField(scan, "valid"), status = statusField(scan, "status");
-        if (valid == null || status == null || valid != 1) return null;
-        return status == 1;
+        Object s = keyStatus(scan);
+        Integer valid = statusInt(s, true);
+        if (valid == null || valid != 1) return null;
+        Integer status = statusInt(s, false);
+        return status == null ? null : Boolean.valueOf(status == 1);
     }
 
     /** a ScalarProperties string, e.g. "model.name" → "ILCE-6000", "version.platform" → "2.4"; null when unavailable */
     static String prop(String key) {
         try {
-            Object v = Class.forName(PROPS).getMethod("getString", String.class).invoke(null, key);
+            if (!propsTried) {
+                propsTried = true;
+                propGetStringMethod = Class.forName(PROPS).getMethod("getString", String.class);
+            }
+            if (propGetStringMethod == null) return null;
+            Object v = propGetStringMethod.invoke(null, key);
             return v == null || String.valueOf(v).isEmpty() ? null : String.valueOf(v);
         } catch (Throwable t) { return null; }
     }
@@ -54,7 +67,12 @@ final class KeyProbe {
      */
     static String firmware() {
         try {
-            Object v = Class.forName(PROPS).getMethod("getFirmwareVersion").invoke(null);
+            if (!fwTried) {
+                fwTried = true;
+                propGetFwMethod = Class.forName(PROPS).getMethod("getFirmwareVersion");
+            }
+            if (propGetFwMethod == null) return null;
+            Object v = propGetFwMethod.invoke(null);
             return v == null || String.valueOf(v).trim().isEmpty() ? null : String.valueOf(v).trim();
         } catch (Throwable t) { return null; }
     }
@@ -66,7 +84,12 @@ final class KeyProbe {
      */
     static Integer logic(int scan, int mode) {
         try {
-            Object v = Class.forName(INPUT).getMethod("getKeyLogicCode", int.class, int.class, int.class).invoke(null, scan, 1, mode);
+            if (!logicTried) {
+                logicTried = true;
+                getKeyLogicMethod = Class.forName(INPUT).getMethod("getKeyLogicCode", int.class, int.class, int.class);
+            }
+            if (getKeyLogicMethod == null) return null;
+            Object v = getKeyLogicMethod.invoke(null, scan, 1, mode);
             return v instanceof Number ? ((Number) v).intValue() : null;
         } catch (Throwable t) { return null; }
     }
@@ -74,11 +97,26 @@ final class KeyProbe {
     /** the shortcut key the legend may name, from {@link #has} */
     static Keys.Caps caps() { return new Keys.Caps(has(Keys.K_FN)); }
 
-    private static Integer statusField(int scan, String field) {
+    private static Object keyStatus(int scan) {
         try {
-            Method m = Class.forName(INPUT).getMethod("getKeyStatus", int.class);
-            Object s = m.invoke(null, scan);
-            return s == null ? null : s.getClass().getField(field).getInt(s);
+            if (!statusTried) {
+                statusTried = true;
+                getKeyStatusMethod = Class.forName(INPUT).getMethod("getKeyStatus", int.class);
+            }
+            return getKeyStatusMethod == null ? null : getKeyStatusMethod.invoke(null, scan);
+        } catch (Throwable t) { return null; }
+    }
+
+    private static Integer statusInt(Object s, boolean isValid) {
+        if (s == null) return null;
+        try {
+            Class<?> cls = s.getClass();
+            if (cls != cachedStatusClass) {
+                validField = cls.getField("valid");
+                statusField = cls.getField("status");
+                cachedStatusClass = cls;
+            }
+            return isValid ? validField.getInt(s) : statusField.getInt(s);
         } catch (Throwable t) { return null; }
     }
 }

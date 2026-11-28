@@ -73,7 +73,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private PickerView picker;
     private HorizontalScrollView chipScroll;
     private boolean swallowMenuUp = false;
-    private TextView name, nameOriginal, badge, editedBadge, tag, count, meta, mini, toast;
+    private TextView name, nameOriginal, badge, dxBadge, editedBadge, tag, count, expoLive, meta, mini, toast;
     private StarView fav;
     private PromptView prompt;
     private int promptSel = 0, promptKind = P_QUALITY; private boolean promptOpen = false;
@@ -125,9 +125,36 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private int langChoice = Lang.AUTO;                         // the Language row: Lang.AUTO or a language
     private FilmRoll filmRoll = new FilmRoll();
     private MlConfig mlConfig = new MlConfig();
+    private List<Integer> supportedIsos = new ArrayList<Integer>();
+    private int launchIso = -1, lastSentIso = -2, pickedDxIso = -1;
     private boolean s1Held = false;
     private boolean inEvf = false;
     private final EvfSensor evfSensor = new EvfSensor();
+    private ExposureState exposure = ExposureState.UNKNOWN;
+    private static final int EXPO_POLL_MS = 750;
+    private static final int PREVIEW_DEBOUNCE_MS = 65;
+    private boolean previewPending = false;
+    private boolean liveDialToastPending = false;
+    private long lastInputAt = 0L;
+    private File cachedCardRoot;
+    private Boolean cachedHasWheel;
+    private String cachedClock = "";
+    private long cachedClockAt = 0L;
+    private android.graphics.Bitmap lastFilmArtBmp;
+    private int lastScrolledRow = -1;
+    private int badgeBgRes = 0, dxBadgeBgRes = 0;
+    private final int[] chipBgRes = new int[N];
+    private final Runnable expoPoll = new Runnable() { public void run() { pollExposure(); } };
+    private final Runnable expoReadSoon = new Runnable() {
+        public void run() {
+            refreshExposure(liveDialToastPending);
+            if (liveDialToastPending) {
+                liveDialToastPending = false;
+                showToast(exposure.panelSummary(filmRoll.dxIsoSync(), FilmRoll.nominalIso(library.get(recipe))), 1100);
+            }
+        }
+    };
+    private final Runnable applyPreviewSoon = new Runnable() { public void run() { applyPreviewNow(); } };
     // intervalometer & 3-frame AE bracketing
     private boolean intvRunning = false, aebRunning = false;
     private int intvShot = 0, aebStep = 0;
@@ -216,6 +243,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         settleIdx = DevTools.clampSettle(prefs.getInt("settle", DevTools.SETTLE_DEFAULT));
         langChoice = Lang.parseChoice(prefs.getString("language", null));
         mlConfig = MlConfig.decode(prefs.getString("mlConfig", null));
+        pickedDxIso = prefs.getInt("pickedDxIso", -1);
         loadFilmRoll();
         String savedLook = prefs.getString("ispLook", null);
         ispStored = Params.lookFrom(savedLook);
@@ -233,10 +261,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         name = (TextView) findViewById(R.id.name);
         nameOriginal = (TextView) findViewById(R.id.name_original);
         badge = (TextView) findViewById(R.id.badge);
+        dxBadge = (TextView) findViewById(R.id.dx_badge);
         editedBadge = (TextView) findViewById(R.id.edited);
         tag = (TextView) findViewById(R.id.tag);
         fav = (StarView) findViewById(R.id.fav);
         count = (TextView) findViewById(R.id.count);
+        expoLive = (TextView) findViewById(R.id.expo_live);
         meta = (TextView) findViewById(R.id.meta);
         hints = (HintBar) findViewById(R.id.hints);
         mini = (TextView) findViewById(R.id.mini);
@@ -308,13 +338,20 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      * Hold MENU → Save report: one file, RECIPLAB/REPORT.TXT, with everything a bug report needs — the camera as it is
      * now and the end of every log — so a user attaches one thing. Replaced on every save.
      */
+    private void refreshCardRoot() {
+        cachedCardRoot = cardRoot();
+    }
+
     private void saveReport() {
-        if (cardRoot() == null) { showToast(Lang.t("report_need_card"), 4000); return; }
+        refreshCardRoot();
+        if (cachedCardRoot == null) { showToast(Lang.t("report_need_card"), 4000); return; }
         if (!startProbe()) writeReport();                       // with a probe, writeReport follows its answer
     }
 
     private void writeReport() {
-        File root = cardRoot();
+        flushPendingPreview();
+        refreshCardRoot();
+        File root = cachedCardRoot;
         if (root == null) { showToast(Lang.t("report_need_card"), 4000); return; }
         File probe = probeDir();
         String flat = null;
@@ -432,8 +469,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     protected void onResume() {
         super.onResume();
         load();
+        refreshCardRoot();
+        MlAssets.refreshSdFilms(cachedCardRoot);
         reloadCustoms();                                         // the card may have been edited over USB, or swapped
-        mlConfig.setSdCrops(MlBmp.listSdCropmarks(cardRoot()));
+        mlConfig.setSdCrops(MlBmp.listSdCropmarks(cachedCardRoot));
+        cachedHasWheel = null;
+        lastFilmArtBmp = null;
+        lastScrolledRow = -1;
+        badgeBgRes = 0; dxBadgeBgRes = 0;
+        java.util.Arrays.fill(chipBgRes, 0);
         int last = library.indexOfCustom(prefs.getString("customRecipe", null));
         if (last >= 0) recipe = last;
         lastPreviewLog = ""; origFlat = null;
@@ -451,7 +495,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         } catch (Throwable t) { previewOk = false; previewErr = String.valueOf(t); logPreview("camera did not open: " + previewErr); }
         logOpen();
         showRecipe();                                          // with the edits last applied, when the camera still holds them
-        applyPreview(); render();
+        applyPreviewNow();
+        refreshExposure(true);
+        startExposurePoll();
+        render();
         evfSensor.start(handler, new EvfSensor.Listener() {
             @Override
             public void onEvfChanged(boolean evf) {
@@ -475,10 +522,71 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         cameraEx = open.invoke(null, 0, null);
         camera = (Camera) cx.getMethod("getNormalCamera").invoke(cameraEx);
         previewSent = null;
+        supportedIsos = SonyIso.supportedIsos(cameraEx, camera);
+        launchIso = SonyIso.readIso(cameraEx, camera);
+        lastSentIso = -2;
+        exposure = SonyExposure.read(cameraEx, camera);
+    }
+
+    private void startExposurePoll() {
+        handler.removeCallbacks(expoPoll);
+        if (resumed && camera != null && previewOk) handler.postDelayed(expoPoll, EXPO_POLL_MS);
+    }
+
+    private void stopExposurePoll() {
+        handler.removeCallbacks(expoPoll);
+        handler.removeCallbacks(expoReadSoon);
+        liveDialToastPending = false;
+    }
+
+    private void scheduleExposureRead(int delayMs, boolean showDialToast) {
+        if (showDialToast) liveDialToastPending = true;
+        handler.removeCallbacks(expoReadSoon);
+        handler.postDelayed(expoReadSoon, delayMs);
+    }
+
+    private void pollExposure() {
+        if (!resumed || camera == null || !previewOk) return;
+        boolean uiClear = !saving && !scanning && !running && !intvRunning && !aebRunning && !previewPending
+                && !promptOpen && !nameOpen && !qrOpen && !logging && overlay != OV_BROWSER
+                && (!menuOpen || (menuLevel == DevTools.LEVEL_APP && menuTab == DevTools.TAB_EXPO && menuPage == PAGE_ROWS))
+                && (SystemClock.uptimeMillis() - lastInputAt >= 500L);
+        if (uiClear) refreshExposure(false);
+        handler.postDelayed(expoPoll, EXPO_POLL_MS);
+    }
+
+    private void refreshExposure(boolean force) {
+        if (cameraEx == null || camera == null || !previewOk || saving || scanning) return;
+        ExposureState next = SonyExposure.read(cameraEx, camera);
+        if (next.sceneMode != null && !next.sceneMode.equals(lastMode)) {
+            log(CardLog.INFO, "mode " + lastMode + " > " + next.sceneMode);
+            lastMode = next.sceneMode;
+        }
+        if (force || !next.equals(exposure)) {
+            exposure = next;
+            renderExposureHud();
+        }
+    }
+
+    private boolean hasDedicatedWheel() {
+        if (cachedHasWheel == null) {
+            cachedHasWheel = Boolean.valueOf(Boolean.TRUE.equals(KeyProbe.has(K_WHEEL_STATUS))
+                    || ExposureState.isMultiDialModel(ispModel));
+        }
+        return cachedHasWheel.booleanValue();
+    }
+
+    private void syncDxIso(boolean force) {
+        if (!filmRoll.dxIsoSync() || cameraEx == null || camera == null) return;
+        int want = FilmRoll.nominalIso(library.get(recipe));
+        if (!force && want == lastSentIso) return;
+        int sent = SonyIso.applyIso(cameraEx, camera, want, supportedIsos);
+        if (sent >= 0) lastSentIso = want;
     }
 
     /** lets go of the camera: its decoder refuses every photo while the app holds it (Playback) */
     private void releaseCamera() {
+        stopExposurePoll();
         try { if (camera != null) camera.stopPreview(); } catch (Throwable t) {}
         try { if (cameraEx != null) cameraEx.getClass().getMethod("release").invoke(cameraEx); } catch (Throwable t) {}
         cameraEx = null; camera = null;
@@ -491,7 +599,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             camera.setPreviewDisplay(holder);
         } catch (Throwable t) { previewOk = false; previewErr = String.valueOf(t); logPreview("camera did not reopen: " + previewErr); return; }
         previewOk = true;
-        try { applyPreview(); } catch (Throwable t) { logPreview("look not applied after reopening: " + t); }
+        try { applyPreviewNow(); } catch (Throwable t) { logPreview("look not applied after reopening: " + t); }
+        refreshExposure(true);
+        startExposurePoll();
         // just reopened, the A6000 refuses startPreview ("startPreview failed") and the screen stays dark: asked again
         // until it takes
         restartTries = 0;
@@ -507,7 +617,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             try {
                 camera.startPreview();
                 if (restartTries > 0) logPreview("live view back after " + restartTries * RESTART_MS + " ms");
-                try { applyPreview(); } catch (Throwable t) { logPreview("look not applied after reopening: " + t); }
+                try { applyPreviewNow(); } catch (Throwable t) { logPreview("look not applied after reopening: " + t); }
             } catch (Throwable t) {
                 if (++restartTries < RESTART_TRIES) { handler.postDelayed(this, RESTART_MS); return; }
                 logPreview("live view did not come back in " + RESTART_TRIES * RESTART_MS + " ms: " + t);
@@ -522,6 +632,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         s1Held = false;
         inEvf = false;
         evfSensor.stop();
+        stopExposurePoll();
         stopIntervalometer(false);
         stopAeb(false);
         saveFilmRoll();
@@ -533,13 +644,21 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (promptOpen && promptKind >= P_DISCARD) { closePrompt(); afterDiscard = null; }   // about this recipe: the card is read again on the way back
         stopLogger();
         handler.removeCallbacks(restartPreview);
+        handler.removeCallbacks(applyPreviewSoon);
+        previewPending = false;
         handler.removeCallbacks(hideToast); toast.setVisibility(View.GONE);   // gone with its timer, or it stays on coming back
         handler.removeCallbacks(enterHold); handler.removeCallbacks(menuHold); handler.removeCallbacks(trashHold);
         enter.reset(); menuKeyHold.reset(); trash.reset();
         holder.removeCallback(this);
         // leave the live parameters equal to what is STORED (not to the launch snapshot): the camera writes some live
         // values (exposure bias, WB fine-tune) straight back into the settings store, which would undo a fresh store
-        try { if (camera != null) { load(); System.arraycopy(cur, 0, edit, 0, N); applyPreview(); } } catch (Throwable t) {}
+        try { if (camera != null) { load(); System.arraycopy(cur, 0, edit, 0, N); applyPreviewNow(); } } catch (Throwable t) {}
+        try {
+            if (camera != null && filmRoll.dxIsoSync()) {
+                int leaveIso = pickedDxIso > 0 ? pickedDxIso : (launchIso >= 0 ? launchIso : 0);
+                SonyIso.applyIso(cameraEx, camera, leaveIso, supportedIsos);
+            }
+        } catch (Throwable t) {}
         try {                                                    // the stored profile, not one being tried
             System.arraycopy(cur, 0, edit, 0, N);
             handler.removeCallbacks(ispApplySoon); handler.removeCallbacks(ispPoll);
@@ -635,8 +754,17 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private void writeAll(boolean confirmed) {
+        flushPendingPreview();
         if (!confirmed && qualityChanges()) { openPrompt(P_QUALITY, 0); return; }
-        if (!dirty()) { showToast(Lang.t("status_already_picked"), 2500); return; }
+        if (!dirty()) {
+            if (filmRoll.dxIsoSync()) {
+                pickedDxIso = FilmRoll.nominalIso(library.get(recipe));
+                prefs.edit().putInt("pickedDxIso", pickedDxIso).commit();
+                syncDxIso(true);
+            }
+            showToast(Lang.t("status_already_picked"), 2500);
+            return;
+        }
         previewSent = null;                                      // the store write may move the camera's parameters
         int storedSub = storedSub();
         int n = Params.dirtyRows(cur, edit, storedSub);
@@ -661,6 +789,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         boolean ok = msg == null;
         if (ok) log(CardLog.WRITE, CardLog.written(what, ws));
         if (ok) storeLook();
+        if (ok && filmRoll.dxIsoSync()) {
+            pickedDxIso = FilmRoll.nominalIso(library.get(recipe));
+            prefs.edit().putInt("pickedDxIso", pickedDxIso).commit();
+            syncDxIso(true);
+        }
         if (ok) msg = Lang.t(n == 1 ? "status_picked_one" : "status_picked_many", n);
         // what was written is now the look: keep it on the chips — re-staging the recipe would drop edits just applied
         // to a built-in one ("Apply only"); after a refusal, the recipe is staged again, ready to retry
@@ -685,7 +818,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         NativeBackup.sync();
         log(CardLog.WRITE, CardLog.written(what, ws));
         cur[R_PP] = 0; edit[R_PP] = 0;                           // not load(): that would put the stored look over the staged recipe
-        applyPreview();
+        applyPreviewNow();
         showToast(Lang.t("status_pp_off"), 3000); render();
     }
 
@@ -802,7 +935,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private void cycleQuality() {
-        Params.step(edit, R_QUAL, +1, baseQuality()); qualityChanged(); applyPreview(); render();
+        Params.step(edit, R_QUAL, +1, baseQuality()); qualityChanged(); schedulePreview(); render();
         showToast(Lang.t(qualityPersistent() ? "status_quality_pick" : "status_quality_live", qualityLabel(edit[R_QUAL])), 2500);
     }
 
@@ -886,11 +1019,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             String[] labels = new String[n], details = new String[n], values = new String[n];
             Typeface[] faces = new Typeface[n];
             int[] dots = new int[n];
+            int nomIso = FilmRoll.nominalIso(library.get(recipe));
             for (int i = 0; i < n; i++) {
                 labels[i] = DevTools.tabRowLabel(menuTab, i, intvRunning);
                 details[i] = DevTools.tabRowDetail(menuTab, i, filmRoll, intvRunning);
-                values[i] = DevTools.tabRowValue(menuTab, i, filmRoll, mlConfig, overlay, langChoice, edit);
-                dots[i] = DevTools.tabRowDot(menuTab, i, filmRoll, mlConfig, overlay, cur, edit, intvRunning);
+                values[i] = DevTools.tabRowValue(menuTab, i, filmRoll, mlConfig, overlay, langChoice, edit, exposure, nomIso);
+                dots[i] = DevTools.tabRowDot(menuTab, i, filmRoll, mlConfig, overlay, cur, edit, intvRunning, exposure);
             }
             if (menuTab == DevTools.TAB_SYS) faces[DevTools.SYS_LANG] = UiFont.of(this, Lang.choiceScript(langChoice));
             boolean value = values[menuSel] != null;
@@ -977,7 +1111,20 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (menuLevel == DevTools.LEVEL_APP) {
             switch (menuTab) {
                 case DevTools.TAB_FILM:
-                    if (menuSel == DevTools.FILM_ROLL) { filmRoll.stepMode(dir); saveFilmRoll(); }
+                    if (menuSel == DevTools.FILM_DX_ISO) {
+                        filmRoll.toggleDxIsoSync(); saveFilmRoll();
+                        if (filmRoll.dxIsoSync()) {
+                            syncDxIso(true);
+                            showToast(Lang.t("ml_dx_iso_on", FilmRoll.nominalIso(library.get(recipe))), 2500);
+                        } else {
+                            int restore = launchIso >= 0 ? launchIso : 0;
+                            SonyIso.applyIso(cameraEx, camera, restore, supportedIsos);
+                            lastSentIso = -2;
+                            pickedDxIso = -1;
+                            prefs.edit().remove("pickedDxIso").commit();
+                            showToast(Lang.t("ml_dx_iso_off"), 2500);
+                        }
+                    } else if (menuSel == DevTools.FILM_ROLL) { filmRoll.stepMode(dir); saveFilmRoll(); }
                     else if (menuSel == DevTools.FILM_LOCK) { filmRoll.toggleLockStock(); saveFilmRoll(); }
                     else return false;
                     break;
@@ -998,15 +1145,62 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     else return false;
                     break;
                 case DevTools.TAB_EXPO:
-                    if (menuSel == DevTools.EXPO_QUAL) {
+                    if (menuSel == DevTools.EXPO_MODE) {
+                        String target = ExposureState.nextSceneMode(exposure.sceneMode, dir, SonyExposure.supportedSceneModes(camera));
+                        if (SonyExposure.applySceneMode(cameraEx, camera, target)) {
+                            previewSent = null; applyPreviewNow(); refreshExposure(true);
+                            showToast(Lang.t("ml_toast_mode", ExposureState.modeCode(exposure.sceneMode)), 1800);
+                        } else {
+                            refreshExposure(true);
+                            showToast(Lang.t("ml_expo_mode_dial_hint"), 3000);
+                        }
+                    } else if (menuSel == DevTools.EXPO_SHUTTER) {
+                        if (ExposureState.canAdjustShutter(exposure.sceneMode)) {
+                            SonyExposure.stepShutter(cameraEx, dir);
+                            scheduleExposureRead(45, false);
+                        } else if (ExposureState.canProgramShift(exposure.sceneMode)) {
+                            SonyExposure.stepProgramShift(cameraEx, dir);
+                            scheduleExposureRead(45, false);
+                        } else {
+                            showToast(Lang.t("ml_expo_need_sm"), 2500);
+                        }
+                    } else if (menuSel == DevTools.EXPO_APERTURE) {
+                        if (!exposure.hasElectronicAperture()) {
+                            showToast(Lang.t("ml_expo_manual_lens"), 2500);
+                        } else if (ExposureState.canAdjustAperture(exposure.sceneMode)) {
+                            SonyExposure.stepAperture(cameraEx, dir);
+                            scheduleExposureRead(45, false);
+                        } else if (ExposureState.canProgramShift(exposure.sceneMode)) {
+                            SonyExposure.stepProgramShift(cameraEx, dir);
+                            scheduleExposureRead(45, false);
+                        } else {
+                            showToast(Lang.t("ml_expo_need_am"), 2500);
+                        }
+                    } else if (menuSel == DevTools.EXPO_ISO) {
+                        int baseIso = filmRoll.dxIsoSync() ? FilmRoll.nominalIso(library.get(recipe)) : exposure.iso;
+                        int nextIso = ExposureState.stepIso(baseIso, dir, supportedIsos);
+                        if (filmRoll.dxIsoSync()) {
+                            filmRoll.setDxIsoSync(false);
+                            saveFilmRoll();
+                            pickedDxIso = -1;
+                            prefs.edit().remove("pickedDxIso").commit();
+                        }
+                        SonyIso.applyIso(cameraEx, camera, nextIso, supportedIsos);
+                        lastSentIso = -2;
+                        refreshExposure(true);
+                        showToast(ExposureState.formatIso(exposure.iso >= 0 ? exposure.iso : nextIso, false, 0), 1800);
+                    } else if (menuSel == DevTools.EXPO_DIAL) {
+                        mlConfig.stepDialExpo(dir);
+                        saveMlConfig();
+                    } else if (menuSel == DevTools.EXPO_QUAL) {
                         if (Params.step(edit, R_QUAL, dir, recipeQuality(library.get(recipe)))) qualityChanged();
-                        applyPreview();
+                        schedulePreview();
                     } else if (menuSel == DevTools.EXPO_WB) {
                         Params.step(edit, R_WBMODE, dir, recipeQuality(library.get(recipe)));
-                        applyPreview();
+                        schedulePreview();
                     } else if (menuSel == DevTools.EXPO_DRO) {
                         Params.step(edit, R_DRO, dir, recipeQuality(library.get(recipe)));
-                        applyPreview();
+                        schedulePreview();
                     } else return false;
                     break;
                 case DevTools.TAB_SYS:
@@ -1039,6 +1233,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             return true;
         }
         if (menuLevel == DevTools.LEVEL_APP) {
+            if (menuTab == DevTools.TAB_EXPO && hasDedicatedWheel() && isUpperDial(sc)) {
+                if (stepMenuValue(turn(sc))) return true;
+            }
             int dir = sc == K_UP ? -1 : sc == K_DOWN ? +1 : turn(sc);
             if (dir != 0) { menuSel = DevTools.nextTabRow(menuTab, menuSel, dir); renderMenu(); return true; }
             switch (sc) {
@@ -1370,7 +1567,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         recipe = runFrame;
         stageRecipe();
         edit[R_QUAL] = Q_FINE;                                  // a sample is only a sample as a JPEG with the look in it, whatever the user shoots
-        applyPreview(); render();
+        applyPreviewNow(); render();
         showToast(DevTools.progress(runFrame + 1, Recipes.ALL.length, Recipes.displayName(Recipes.ALL[runFrame])), 0);
         handler.postDelayed(runShoot, settleMs());
     }
@@ -1399,7 +1596,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         handler.removeCallbacks(runStage); handler.removeCallbacks(runShoot); handler.removeCallbacks(runNext);
         cancelCapture();
         String failed = writeManifest();
-        recipe = runReturnTo; showRecipe(); applyPreview();
+        recipe = runReturnTo; showRecipe(); applyPreviewNow();
         if (msg != null) showToast(msg + failed, 0);
         render();
     }
@@ -1427,6 +1624,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** the shutter key: handles roll guard, optional 3-frame AEB, and film counter */
     private void shootKey() {
+        flushPendingPreview();
         if (filmRoll.finished()) { openPrompt(P_ROLL_END, 0); return; }
         if (mlConfig.vfStyle == MlConfig.VF_FILM_PEEK) s1Held = false;
         if (mlConfig.aeb != MlConfig.AEB_OFF) { startAeb(); return; }
@@ -1574,7 +1772,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         cancelCapture();
         resumePreview();
         previewSent = null;
-        applyPreview();
+        applyPreviewNow();
         if (cancelled) showToast(Lang.t("ml_aeb_stopped"), 3000);
         render();
     }
@@ -1711,6 +1909,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      * shutter after a few seconds — the photo it takes is read instead, and stays on the card.
      */
     private void openScan() {
+        flushPendingPreview();
         if (cardDir == null) { showToast(Lang.t("custom_need_card"), 4000); return; }
         if (camera == null) { showToast(Lang.t("qr_no_photo", previewErr), 0); return; }
         qrOpen = true; scanning = true; scanShutter = false; scanBusy = false; scanFrames = 0; scanFound = null;
@@ -2064,7 +2263,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         log(CardLog.QR, "added " + r.name + " as " + e.file);
         reloadCustoms();
         follow(r.name);
-        stageRecipe(); applyPreview();
+        stageRecipe(); applyPreviewNow();
         showToast(Lang.t("qr_added", r.name), 4000);
     }
 
@@ -2084,7 +2283,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             // unmarked inside the Favorites list: the highlight moves to a neighbour, or back to the brand column when the list is empty
             int next = Favorites.afterRemoval(favs, pos);
             if (next < 0) browserCol = COL_GROUPS;
-            else { recipe = next; showRecipe(); applyPreview(); }
+            else { recipe = next; showRecipe(); applyPreviewNow(); }
         }
         render();
     }
@@ -2190,7 +2389,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         catch (Throwable t) { log(CardLog.FAIL, "save " + name + ": " + t); showToast(Lang.t("custom_save_failed", String.valueOf(t.getMessage())), 0); return false; }
         reloadCustoms();
         follow(name);
-        stageRecipe(); applyPreview();
+        stageRecipe(); applyPreviewNow();
         showToast(Lang.t("custom_created", name, CustomRecipes.path(e.file)), 5000);
         return true;
     }
@@ -2239,7 +2438,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (next < 0) browserCol = COL_GROUPS; else recipe = next;
         } else if (library.customCount() > 0) recipe = Library.BASE + Math.min(k, library.customCount() - 1);
         else if (overlay == OV_BROWSER && browserGroup == Favorites.CUSTOM) browserCol = COL_GROUPS;   // nothing left to highlight
-        showRecipe(); applyPreview();
+        showRecipe(); applyPreviewNow();
         showToast(Lang.t("custom_deleted", e.recipe.name), 3000);
         render();
     }
@@ -2263,7 +2462,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      */
     private void pick() {
         if (!edited()) { writeAll(); return; }
-        afterDiscard = new Runnable() { public void run() { stageRecipe(); applyPreview(); writeAll(); } };
+        afterDiscard = new Runnable() { public void run() { stageRecipe(); applyPreviewNow(); writeAll(); } };
         openPrompt(P_DISCARD, CustomRecipes.DISCARD_DEFAULT);
     }
 
@@ -2282,7 +2481,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case CustomRecipes.EDIT_DISCARD:                         // asks first; then the recipe's own values, written too when the camera had the edits
                 afterDiscard = new Runnable() { public void run() {
                     boolean applied = !dirty();
-                    stageRecipe(); applyPreview();
+                    stageRecipe(); applyPreviewNow();
                     if (applied) writeAll();
                     render();
                 } };
@@ -2315,26 +2514,50 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     // ------------------------------------------------------------ live preview (runtime params)
-    private void applyPreview() {
+    private void schedulePreview() {
+        previewPending = true;
+        handler.removeCallbacks(applyPreviewSoon);
+        handler.postDelayed(applyPreviewSoon, PREVIEW_DEBOUNCE_MS);
+    }
+
+    private void flushPendingPreview() {
+        if (previewPending) {
+            handler.removeCallbacks(applyPreviewSoon);
+            previewPending = false;
+            applyPreviewNow();
+        }
+    }
+
+    private void applyPreviewNow() {
+        handler.removeCallbacks(applyPreviewSoon);
+        previewPending = false;
         if (camera == null) return;
         try {
             Map<String, String> wanted = Params.preview(edit);
-            if (previewOk && wanted.equals(previewSent)) return;  // only profile rows moved: the camera already has the rest
+            boolean needPreview = !(previewOk && wanted.equals(previewSent));
+            int wantIso = filmRoll.dxIsoSync() ? FilmRoll.nominalIso(library.get(recipe)) : -1;
+            boolean needDxIso = filmRoll.dxIsoSync() && wantIso != lastSentIso;
+            if (!needPreview && !needDxIso) {
+                ispSync(false);
+                return;
+            }
             previewSent = null;
             Camera.Parameters p = camera.getParameters();
-            for (Map.Entry<String, String> e : wanted.entrySet()) p.set(e.getKey(), e.getValue());
-            camera.setParameters(p);
-            previewOk = true;
-            previewSent = wanted;
-            Camera.Parameters back = camera.getParameters();     // what the camera kept: a dropped value throws nothing (#104)
-            Map<String, String> got = new java.util.HashMap<String, String>();
-            for (String k : wanted.keySet()) got.put(k, back.get(k));
-            String dropped = CardLog.previewDropped(wanted, got);
-            if (dropped.length() > 0) logPreview(Recipes.displayName(library.get(recipe)) + ": not kept  " + dropped);
-            String mode = back.get(CardLog.MODE_KEY);              // read anyway: a dial turned with the app open costs nothing more
-            if (mode != null && !mode.equals(lastMode)) { log(CardLog.INFO, "mode " + lastMode + " > " + mode); lastMode = mode; }
+            if (p != null) {
+                for (Map.Entry<String, String> e : wanted.entrySet()) p.set(e.getKey(), e.getValue());
+                if (needDxIso) {
+                    int sent = SonyIso.setIsoOnParameters(cameraEx, p, wantIso, supportedIsos);
+                    if (sent >= 0) lastSentIso = wantIso;
+                }
+                camera.setParameters(p);
+                previewOk = true;
+                previewSent = wanted;
+            }
         } catch (Throwable t) { previewOk = false; previewErr = String.valueOf(t.getMessage()); logPreview("parameters refused: " + previewErr); }
-        finally { ispSync(false); }                              // the profile rows: the image processor, a moment later
+        finally {
+            syncDxIso(false);
+            ispSync(false);                                      // the profile rows: the image processor, a moment later
+        }
     }
 
     // ------------------------------------------------------------ UI
@@ -2350,43 +2573,104 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         return true;
     }
 
+    private String clockHm() {
+        long nowMs = SystemClock.uptimeMillis();
+        if (cachedClock.isEmpty() || nowMs - cachedClockAt >= 15000L) {
+            String now = CardLog.now();
+            cachedClock = now.length() >= 16 ? now.substring(11, 16) : "";
+            cachedClockAt = nowMs;
+        }
+        return cachedClock;
+    }
+
+    private static void setTextIfChanged(TextView tv, String text) {
+        if (tv == null) return;
+        CharSequence curTxt = tv.getText();
+        if (curTxt == null || !text.equals(curTxt.toString())) tv.setText(text);
+    }
+
+    private void renderExposureHud() {
+        Recipes.Recipe r = library.get(recipe);
+        mlOsd.setExposure(exposure, lastMode, clockHm());
+        if (overlay != OV_BROWSER && !mlConfig.filmCurtain(s1Held, inEvf) && !mlConfig.hidesPanelInEvf(inEvf)) {
+            if (panelUp(overlay)) {
+                setTextIfChanged(expoLive, exposure.panelSummary(filmRoll.dxIsoSync(), FilmRoll.nominalIso(r)));
+                if (!filmRoll.dxIsoSync() && dxBadge != null) {
+                    setTextIfChanged(dxBadge, exposure.iso >= 0
+                            ? ExposureState.formatIso(exposure.iso, false, 0)
+                            : "ISO " + FilmRoll.nominalIso(r));
+                }
+            } else if (overlay == OV_PILL) {
+                String pos = Favorites.wheelPosition(wheelGroup, recipe, favs, library);
+                String pill = Params.miniLine(r, pos, cur, edit, dirty());
+                if (exposure.shutterN > 0 || exposure.hasElectronicAperture()) {
+                    pill += "  ·  " + exposure.shutterText() + " " + exposure.apertureText();
+                }
+                setTextIfChanged(mini, pill);
+            }
+        }
+        if (menuOpen && menuLevel == DevTools.LEVEL_APP && menuTab == DevTools.TAB_EXPO && menuPage == PAGE_ROWS) {
+            renderMenu();
+        }
+    }
+
     private void render() {
         Recipes.Recipe r = library.get(recipe);
         boolean dirty = dirty();
         String pos = Favorites.wheelPosition(wheelGroup, recipe, favs, library);
-        String now = CardLog.now();
-        String clock = now.length() >= 16 ? now.substring(11, 16) : "";
+        String clock = clockHm();
         boolean curtain = overlay != OV_BROWSER && mlConfig.filmCurtain(s1Held, inEvf);
-        mlOsd.setState(overlay, overlay == OV_BROWSER, s1Held, inEvf, mlConfig, filmRoll, cardRoot(), lastMode, r, edit,
+        mlOsd.setState(overlay, overlay == OV_BROWSER, s1Held, inEvf, mlConfig, filmRoll, cachedCardRoot, lastMode, exposure, r, edit,
                 dirty, edited(), intvRunning, intvShot, aebRunning, clock);
         picker.setVisibility(overlay == OV_BROWSER ? View.VISIBLE : View.GONE);
-        if (overlay == OV_BROWSER) { panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); picker.set(recipe, browserCol, browserGroup, favs, library, cardDir != null); return; }
+        if (overlay == OV_BROWSER) { panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); picker.set(recipe, browserCol, browserGroup, favs, library, cardDir != null, filmRoll.dxIsoSync()); return; }
         if (curtain || mlConfig.hidesPanelInEvf(inEvf)) { panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); return; }
         if (panelUp(overlay)) {
             panel.setVisibility(View.VISIBLE); mini.setVisibility(View.GONE);
             if (filmArt != null) {
-                filmArt.setImageBitmap(MlAssets.filmArt(this, r, cardRoot()));
-                if (filmArt.getDrawable() != null) filmArt.getDrawable().setDither(true);
+                android.graphics.Bitmap artBmp = MlAssets.filmArt(this, r, cachedCardRoot);
+                if (artBmp != lastFilmArtBmp) {
+                    lastFilmArtBmp = artBmp;
+                    filmArt.setImageBitmap(artBmp);
+                    if (filmArt.getDrawable() != null) filmArt.getDrawable().setDither(true);
+                }
             }
-            name.setText(Recipes.displayName(r));
+            setTextIfChanged(name, Recipes.displayName(r));
             name.setTextColor(row == 0 ? ACCENT : WHITE);
             String original = Recipes.originalName(r);            // a translated name keeps the canonical one under it
-            nameOriginal.setText(original == null ? "" : original);
+            setTextIfChanged(nameOriginal, original == null ? "" : original);
             nameOriginal.setVisibility(original == null ? View.GONE : View.VISIBLE);
             String wheelTxt = Favorites.wheelCount(wheelGroup, recipe, favs, library);
             count.setTypeface(isAscii(wheelTxt) ? MlAssets.osdFont(this) : UiFont.of(this, Lang.current()));
-            count.setText(wheelTxt);
-            tag.setText(Lang.t("tag_jpeg_only"));                    // a Picture Effect: the camera drops it under RAW
+            setTextIfChanged(count, wheelTxt);
+            if (expoLive != null) {
+                expoLive.setTypeface(MlAssets.osdFont(this), Typeface.BOLD);
+                setTextIfChanged(expoLive, exposure.panelSummary(filmRoll.dxIsoSync(), FilmRoll.nominalIso(r)));
+            }
+            setTextIfChanged(tag, Lang.t("tag_jpeg_only"));                    // a Picture Effect: the camera drops it under RAW
             tag.setTextColor(ACCENT);
             tag.setVisibility(edit[R_PE] != 0 ? View.VISIBLE : View.GONE);
             fav.setVisibility(favs.contains(recipe) ? View.VISIBLE : View.GONE);
             // two questions, two badges: does the camera have what you see (ACTIVE / PREVIEW), and is it the recipe as it was (EDITED)
-            if (dirty) { badge.setText(Lang.t("state_preview")); badge.setBackgroundResource(R.drawable.badge_warn); }
-            else { badge.setText(Lang.t("state_active")); badge.setBackgroundResource(R.drawable.badge_ok); }
-            editedBadge.setText(Lang.t("state_edited"));
+            int wantBadgeBg = dirty ? R.drawable.badge_warn : R.drawable.badge_ok;
+            setTextIfChanged(badge, Lang.t(dirty ? "state_preview" : "state_active"));
+            if (badgeBgRes != wantBadgeBg) { badgeBgRes = wantBadgeBg; badge.setBackgroundResource(wantBadgeBg); }
+            if (dxBadge != null) {
+                int iso = FilmRoll.nominalIso(r);
+                int wantDxBg = filmRoll.dxIsoSync() ? R.drawable.badge_warn : R.drawable.chip;
+                if (dxBadgeBgRes != wantDxBg) { dxBadgeBgRes = wantDxBg; dxBadge.setBackgroundResource(wantDxBg); }
+                if (filmRoll.dxIsoSync()) {
+                    setTextIfChanged(dxBadge, "DX " + iso);
+                    dxBadge.setTextColor(WHITE);
+                } else {
+                    setTextIfChanged(dxBadge, exposure.iso >= 0 ? ExposureState.formatIso(exposure.iso, false, 0) : "ISO " + iso);
+                    dxBadge.setTextColor(DIM);
+                }
+            }
+            setTextIfChanged(editedBadge, Lang.t("state_edited"));
             editedBadge.setVisibility(edited() ? View.VISIBLE : View.GONE);
             String m = Params.metaLine(edit, previewOk ? null : previewErr);   // warnings only: the values are on the chips
-            meta.setText(m);
+            setTextIfChanged(meta, m);
             meta.setVisibility(m.isEmpty() ? View.GONE : View.VISIBLE);
             int[] acts = actions();
             settleActions(acts.length);
@@ -2395,36 +2679,46 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (i >= acts.length) { actionBtn[i].setVisibility(View.GONE); continue; }
                 boolean on = onActions && i == actionSel;
                 actionBtn[i].setVisibility(View.VISIBLE);
-                actionBtn[i].setText(CustomRecipes.editLabel(acts[i]));
+                setTextIfChanged(actionBtn[i], CustomRecipes.editLabel(acts[i]));
                 actionBtn[i].setBackgroundResource(on ? R.drawable.chip_sel : R.drawable.chip);
                 actionBtn[i].setTextColor(on ? INK : WHITE);
             }
             Typeface uiTf = UiFont.of(this, Lang.current());
             for (int i : ORDER) {
-                chip[i].setVisibility(rowVisible(i) ? View.VISIBLE : View.GONE);
-                chipSep[i].setVisibility(Params.separatorBefore(i, edit) ? View.VISIBLE : View.GONE);
+                int vis = rowVisible(i) ? View.VISIBLE : View.GONE;
+                if (chip[i].getVisibility() != vis) chip[i].setVisibility(vis);
+                int sepVis = Params.separatorBefore(i, edit) ? View.VISIBLE : View.GONE;
+                if (chipSep[i].getVisibility() != sepVis) chipSep[i].setVisibility(sepVis);
                 boolean sel = i == row && !onActions, ch = rowDirty(i), foc = sel && focus;
-                chip[i].setBackgroundResource(foc ? R.drawable.chip_sel : sel ? R.drawable.chip_hi : R.drawable.chip);
-                chipLabel[i].setText(Params.rowName(i));
+                int wantChipBg = foc ? R.drawable.chip_sel : sel ? R.drawable.chip_hi : R.drawable.chip;
+                if (chipBgRes[i] != wantChipBg) { chipBgRes[i] = wantChipBg; chip[i].setBackgroundResource(wantChipBg); }
+                setTextIfChanged(chipLabel[i], Params.rowName(i));
                 chipLabel[i].setTextColor(foc ? INK : sel ? ACCENT : DIM);
                 chipValue[i].setTextColor(foc ? INK : ch ? ACCENT : WHITE);
                 String val = Params.fmt(i, edit[i], edit);
                 chipValue[i].setTypeface(isAscii(val) ? MlAssets.osdFont(this) : uiTf, Typeface.BOLD);
-                chipValue[i].setText(val);
+                setTextIfChanged(chipValue[i], val);
             }
-            if (row == 0) chipScroll.post(new Runnable() { public void run() { chipScroll.smoothScrollTo(0, 0); } });
-            else {
-                final View c = chip[row];
-                chipScroll.post(new Runnable() { public void run() {
-                    int l = c.getLeft(), rgt = c.getRight(), sx = chipScroll.getScrollX(), w = chipScroll.getWidth();
-                    if (l < sx) chipScroll.smoothScrollTo(l - dp(8), 0); else if (rgt > sx + w) chipScroll.smoothScrollTo(rgt - w + dp(8), 0);
-                } });
+            if (row != lastScrolledRow) {
+                lastScrolledRow = row;
+                if (row == 0) chipScroll.post(new Runnable() { public void run() { chipScroll.smoothScrollTo(0, 0); } });
+                else {
+                    final View c = chip[row];
+                    chipScroll.post(new Runnable() { public void run() {
+                        int l = c.getLeft(), rgt = c.getRight(), sx = chipScroll.getScrollX(), w = chipScroll.getWidth();
+                        if (l < sx) chipScroll.smoothScrollTo(l - dp(8), 0); else if (rgt > sx + w) chipScroll.smoothScrollTo(rgt - w + dp(8), 0);
+                    } });
+                }
             }
             hints.setVisibility(overlay == OV_QUIET ? View.GONE : View.VISIBLE);
             hints.setMode(onActions ? Keys.H_ACTIONS : row == 0 ? HintBar.RECIPE : focus ? HintBar.EDIT : HintBar.CHIPS);
         } else if (overlay == OV_PILL) {
             panel.setVisibility(View.GONE); mini.setVisibility(View.VISIBLE);
-            mini.setText(Params.miniLine(r, pos, cur, edit, dirty));
+            String pill = Params.miniLine(r, pos, cur, edit, dirty);
+            if (exposure.shutterN > 0 || exposure.hasElectronicAperture()) {
+                pill += "  ·  " + exposure.shutterText() + " " + exposure.apertureText();
+            }
+            setTextIfChanged(mini, pill);
         } else {
             panel.setVisibility(View.GONE); mini.setVisibility(View.GONE);
         }
@@ -2435,7 +2729,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void stepValue(int dir) {
         if (row == 0) return;
         if (Params.step(edit, row, dir, recipeQuality(library.get(recipe)))) qualityChanged();
-        applyPreview(); render();
+        render(); schedulePreview();
     }
 
     /** left / right on the edit buttons, wrapping */
@@ -2462,7 +2756,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void nextRecipe(final int dir) {
         if (filmRoll.blocksRecipeChange()) { showToast(Lang.t("ml_roll_locked"), 3000); return; }
         unlessEditsLost(new Runnable() { public void run() {
-            recipe = Favorites.wheel(wheelGroup, recipe, dir, favs, library); showRecipe(); applyPreview(); render();
+            recipe = Favorites.wheel(wheelGroup, recipe, dir, favs, library); showRecipe(); render(); schedulePreview();
             if (mlConfig.hidesPanelInEvf(inEvf)) showToast(Recipes.displayName(library.get(recipe)), 1500);
         } });
     }
@@ -2474,7 +2768,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void nextGroup(int dir) {
         browserGroup = Favorites.nextGroup(browserGroup, dir);
         int land = Favorites.landing(browserGroup, favs, library);
-        if (land >= 0) { recipe = land; showRecipe(); applyPreview(); }
+        if (land >= 0) { recipe = land; showRecipe(); schedulePreview(); }
         if (browserGroup == Favorites.CUSTOM) reportSkipped();
         render();
     }
@@ -2493,7 +2787,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         int to = Favorites.nextIn(browserGroup, recipe, dir, favs, library);
         if (to < 0) return;
         recipe = to;
-        showRecipe(); applyPreview(); render();
+        showRecipe(); render(); schedulePreview();
     }
 
     /** the recipe column is not reachable while the Favorites or Custom list is empty */
@@ -2504,6 +2798,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** the centre button on a recipe in the browser: close it, leaving that recipe previewed */
     private void pickInBrowser() {
+        flushPendingPreview();
         if (!Favorites.key(recipe, library).equals(prefs.getString("appliedRecipe", null))) forgetAppliedEdit();   // a new one chosen
         rememberReopen();                                        // a recipe chosen in the list is where the app reopens
         wheelGroup = browserGroup;                               // and its group is what the wheel loops through
@@ -2511,10 +2806,28 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         openBrowser(false); showToast(Lang.t("status_recipe_previewed", Recipes.displayName(library.get(recipe))), 3000);
     }
 
-    /** the reset question answered Reset: the factory look, stored — the same store as a centre press */
+    /** the reset question answered Reset: the neutral factory look, stored (including ISO AUTO reset) */
     private void storeFactory() {
         overlay = fullPanel(); row = 0; focus = false;
-        recipe = Recipes.FACTORY; stageRecipe(); applyPreview(); render();
+        Params.stage(Recipes.FACTORY_LOOK, edit);
+        edit[R_QUAL] = recipeQuality(Recipes.FACTORY_LOOK);
+        pickedDxIso = -1;
+        prefs.edit().remove("pickedDxIso").commit();
+        if (cameraEx != null && camera != null) {
+            SonyIso.applyIso(cameraEx, camera, 0, supportedIsos);
+            lastSentIso = -2;
+        }
+        try {
+            Map<String, String> wanted = Params.preview(edit);
+            if (camera != null) {
+                Camera.Parameters p = camera.getParameters();
+                for (Map.Entry<String, String> e : wanted.entrySet()) p.set(e.getKey(), e.getValue());
+                camera.setParameters(p);
+                previewSent = wanted;
+            }
+        } catch (Throwable ignored) {}
+        ispSync(false);
+        render();
         writeAll();
     }
 
@@ -2609,6 +2922,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent e) {
+        lastInputAt = SystemClock.uptimeMillis();
         int sc = e.getScanCode();
         if (logging) return logKey(e, true);
         if (e.getRepeatCount() > 0 && oneShot(sc)) return true;  // held Fn / trash / MENU / centre act once
@@ -2631,8 +2945,23 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (sc == K_ENTER) { enterDown(e.getRepeatCount()); return true; }
         if (sc == K_AEL || sc == K_C1 || sc == K_DISP) return true;   // not bound on any screen (issue #18)
         if (overlay == OV_BROWSER && sc != K_PLAY) return browserKey(sc);
+        if (sc == K_MODE_DIAL) {
+            scheduleExposureRead(80, false);
+            return true;
+        }
         int step = turn(sc);
-        if (step != 0) {                                         // any wheel or dial: along the line the highlight is on
+        if (step != 0) {
+            if (!focus && !onButtons()) {
+                int act = ExposureState.dialAction(sc, hasDedicatedWheel(), mlConfig.dialExpo, exposure);
+                if (act != ExposureState.ACT_NONE) {
+                    if (act == ExposureState.ACT_APERTURE) SonyExposure.stepAperture(cameraEx, step);
+                    else if (act == ExposureState.ACT_SHUTTER) SonyExposure.stepShutter(cameraEx, step);
+                    else if (act == ExposureState.ACT_PROGRAM_SHIFT) SonyExposure.stepProgramShift(cameraEx, step);
+                    scheduleExposureRead(45, true);
+                    return true;
+                }
+            }
+            // any wheel or dial: along the line the highlight is on
             if (focus) stepValue(step); else if (onButtons()) moveAction(step); else if (Params.onRecipeLine(overlay, row)) nextRecipe(step); else moveChip(step);
             return true;
         }
@@ -2652,6 +2981,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case K_S1:
                 if (!s1Held) { s1Held = true; render(); }
                 try { camera.autoFocus(null); } catch (Throwable t) { logPreview("autofocus refused: " + t); }
+                scheduleExposureRead(80, false);
                 return true;
             case K_FINDER:
                 if (!inEvf) { inEvf = true; render(); }
@@ -2693,6 +3023,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case K_S1:
                 if (s1Held) { s1Held = false; render(); }
                 try { camera.cancelAutoFocus(); } catch (Throwable t) {}
+                scheduleExposureRead(80, false);
+                return true;
+            case K_MODE_DIAL:
+                scheduleExposureRead(80, false);
                 return true;
             case K_FINDER:
                 if (inEvf) { inEvf = false; render(); }
