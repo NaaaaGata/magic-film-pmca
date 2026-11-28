@@ -2,105 +2,92 @@ package com.voxivoid.recipelab;
 
 import android.os.Handler;
 
-import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 
 /**
- * Reflective interface to Sony's {@code com.sony.scalar.hardware.avio.DisplayManager} and
- * {@code Gpelibrary} so the app requires no Sony stub jar.
+ * Safe main-thread EVF detector for Sony cameras using reflection on
+ * {@code com.sony.scalar.hardware.avio.DisplayManager#getActiveDevice()} paired with
+ * {@link KeyProbe#isDown(int)} on {@link Keys#K_FINDER}.
  *
- * - {@link #ensureCameraFramebuffer()} forces {@code GS_FRAMEBUFFER_TYPE.RGBA4444}, which
- *   Sony ScalarA cameras require for hardware {@code CameraEx} LiveView compositing.
- * - {@link #start(Handler, Listener)} tracks EVF eye-sensor switches ({@code DEVICE_ID_FINDER}).
+ * Uses safe main-thread Handler polling rather than native-thread callback proxies or
+ * direct framebuffer calls, avoiding JNI crashes or black screens on Android 2.3.7 ScalarA firmware.
  */
 final class EvfSensor {
     interface Listener {
         void onEvfChanged(boolean inEvf);
     }
 
+    private static final int POLL_MS = 300;
+
+    private Handler handler;
+    private Listener listener;
     private Object displayManager;
+    private Method getActiveMethod;
     private String finderId = "DEVICE_ID_FINDER";
     private boolean started = false;
+    private boolean lastEvf = false;
 
-    static void ensureCameraFramebuffer() {
-        try {
-            Class<?> gpe = Class.forName("com.sony.scalar.sysutil.didep.Gpelibrary");
-            Class<?> fbEnum = Class.forName("com.sony.scalar.sysutil.didep.Gpelibrary$GS_FRAMEBUFFER_TYPE");
-            Object[] constants = fbEnum.getEnumConstants();
-            if (constants == null) return;
-            for (Object c : constants) {
-                if ("RGBA4444".equals(String.valueOf(c))) {
-                    gpe.getMethod("changeFrameBufferPixel", fbEnum).invoke(null, c);
-                    return;
-                }
+    private final Runnable poll = new Runnable() {
+        @Override
+        public void run() {
+            if (!started || handler == null || listener == null) return;
+            boolean evf = queryEvf();
+            if (evf != lastEvf) {
+                lastEvf = evf;
+                listener.onEvfChanged(evf);
             }
-        } catch (Throwable ignored) {}
-    }
+            if (started) handler.postDelayed(this, POLL_MS);
+        }
+    };
 
-    void start(final Handler uiHandler, final Listener listener) {
+    void start(Handler uiHandler, Listener l) {
         stop();
-        if (uiHandler == null || listener == null) return;
+        if (uiHandler == null || l == null) return;
+        handler = uiHandler;
+        listener = l;
+        started = true;
+        lastEvf = false;
         try {
-            final Class<?> dmClass = Class.forName("com.sony.scalar.hardware.avio.DisplayManager");
+            Class<?> dmClass = Class.forName("com.sony.scalar.hardware.avio.DisplayManager");
             try {
                 Object val = dmClass.getField("DEVICE_ID_FINDER").get(null);
                 if (val != null) finderId = String.valueOf(val);
             } catch (Throwable ignored) {}
-
-            final Object dm = dmClass.getConstructor().newInstance();
-            Class<?> listenerClass = Class.forName("com.sony.scalar.hardware.avio.DisplayManager$DisplayEventListener");
-            final Method getActive = dmClass.getMethod("getActiveDevice");
-
-            Object proxy = Proxy.newProxyInstance(
-                    listenerClass.getClassLoader(),
-                    new Class<?>[] { listenerClass },
-                    new InvocationHandler() {
-                        @Override
-                        public Object invoke(Object proxyObj, Method method, Object[] args) throws Throwable {
-                            String name = method.getName();
-                            if (method.getDeclaringClass() == Object.class) {
-                                if ("equals".equals(name)) return proxyObj == (args != null && args.length > 0 ? args[0] : null);
-                                if ("hashCode".equals(name)) return System.identityHashCode(proxyObj);
-                                if ("toString".equals(name)) return "EvfSensor$DisplayEventListener";
-                                return null;
-                            }
-                            if ("onDeviceStatusChanged".equals(name)) {
-                                uiHandler.post(new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        if (!started || displayManager != dm) return;
-                                        notifyActive(dm, getActive, listener);
-                                    }
-                                });
-                            }
-                            return null;
-                        }
-                    });
-
-            dmClass.getMethod("setDisplayStatusListener", listenerClass).invoke(dm, proxy);
-            displayManager = dm;
-            started = true;
-            notifyActive(dm, getActive, listener);
+            displayManager = dmClass.getConstructor().newInstance();
+            getActiveMethod = dmClass.getMethod("getActiveDevice");
         } catch (Throwable ignored) {
-            stop();
+            displayManager = null;
+            getActiveMethod = null;
         }
+        boolean initial = queryEvf();
+        if (initial != lastEvf) {
+            lastEvf = initial;
+            listener.onEvfChanged(initial);
+        }
+        handler.postDelayed(poll, POLL_MS);
     }
 
-    private void notifyActive(Object dm, Method getActive, Listener listener) {
+    private boolean queryEvf() {
         try {
-            Object dev = getActive.invoke(dm);
-            boolean evf = finderId.equals(String.valueOf(dev));
-            listener.onEvfChanged(evf);
+            if (displayManager != null && getActiveMethod != null) {
+                Object dev = getActiveMethod.invoke(displayManager);
+                if (finderId.equals(String.valueOf(dev))) return true;
+            }
         } catch (Throwable ignored) {}
+        return Boolean.TRUE.equals(KeyProbe.isDown(Keys.K_FINDER));
     }
 
     void stop() {
         started = false;
+        lastEvf = false;
+        if (handler != null) handler.removeCallbacks(poll);
+        handler = null;
+        listener = null;
         Object dm = displayManager;
         displayManager = null;
-        if (dm == null) return;
-        try { dm.getClass().getMethod("releaseDisplayStatusListener").invoke(dm); } catch (Throwable ignored) {}
-        try { dm.getClass().getMethod("finish").invoke(dm); } catch (Throwable ignored) {}
+        getActiveMethod = null;
+        if (dm != null) {
+            try { dm.getClass().getMethod("finish").invoke(dm); } catch (Throwable ignored) {}
+        }
     }
 }

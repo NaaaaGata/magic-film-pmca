@@ -87,7 +87,12 @@ class FilmRollTest {
             byte[] bytes = Files.readAllBytes(png.toPath());
             assertTrue(bytes.length > 1000, "unexpectedly small png " + png);
             assertEquals(6, bytes[25] & 0xff, png + " should be RGBA PNG");
+            String[] cands = FilmRoll.sdFilmCandidates(recipe);
+            assertTrue(cands.length >= 2);
+            for (String c : cands) {
+                int dot = c.indexOf('.');
+                assertTrue(dot >= 1 && dot <= 8, "SD filename must satisfy DOS 8.3: " + c);
+            }
         }
-        assertTrue(FilmRoll.sdFilmCandidates(Recipes.ALL[0]).length >= 4);
     }
 }

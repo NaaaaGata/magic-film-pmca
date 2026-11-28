@@ -189,12 +189,27 @@ final class FilmRoll {
         }
     }
 
-    /** Candidate filenames checked under RECIPLAB/FILMS on the SD card before falling back to bundled artwork. */
+    /** DOS 8.3 candidate filenames checked under RECIPLAB/FILMS on the SD card before bundled artwork. */
     static String[] sdFilmCandidates(Recipes.Recipe r) {
         if (r == null) return new String[0];
-        String slug = Lang.slug(r.name);
-        String key = filmArtKey(r);
-        return new String[] { slug + ".png", slug + ".jpg", key + ".png", key + ".jpg" };
+        String s1 = shortDosStem(r.name);
+        String s2 = shortDosStem(filmArtKey(r));
+        if (s1.equals(s2)) {
+            return new String[] { s1 + ".PNG", s1 + ".JPG" };
+        }
+        return new String[] { s1 + ".PNG", s1 + ".JPG", s2 + ".PNG", s2 + ".JPG" };
+    }
+
+    private static String shortDosStem(String raw) {
+        if (raw == null) return "FILM";
+        StringBuilder sb = new StringBuilder(8);
+        for (int i = 0; i < raw.length() && sb.length() < 8; i++) {
+            char ch = raw.charAt(i);
+            if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) {
+                sb.append(Character.toUpperCase(ch));
+            }
+        }
+        return sb.length() == 0 ? "FILM" : sb.toString();
     }
 
     private static int clampMode(int m) { return m >= 0 && m < MODES ? m : OFF; }

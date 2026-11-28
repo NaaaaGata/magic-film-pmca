@@ -438,7 +438,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (last >= 0) recipe = last;
         lastPreviewLog = ""; origFlat = null;
         resumed = true;
-        EvfSensor.ensureCameraFramebuffer();
         // the image processor is RAM only: a power cycle since the app last ran has made it stock. Without a stored
         // profile it is stock either way (leaving the app puts the stored one back), so nothing needs running
         ispKnown = ispStored == null && !ispClear; ispLive = null; ispClear = false;
