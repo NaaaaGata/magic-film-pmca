@@ -17,7 +17,7 @@ final class EvfSensor {
         void onEvfChanged(boolean inEvf);
     }
 
-    private static final int POLL_MS = 450;
+    private static final int POLL_ACTIVE_MS = 450, POLL_IDLE_MS = 1000;
 
     private Handler handler;
     private Listener listener;
@@ -27,6 +27,11 @@ final class EvfSensor {
     private String finderId = "DEVICE_ID_FINDER";
     private boolean started = false;
     private boolean lastEvf = false;
+    private volatile boolean idle = false;
+
+    void setIdle(boolean isIdle) {
+        idle = isIdle;
+    }
 
     private final Runnable poll = new Runnable() {
         @Override
@@ -37,7 +42,7 @@ final class EvfSensor {
                 lastEvf = evf;
                 listener.onEvfChanged(evf);
             }
-            if (started) handler.postDelayed(this, POLL_MS);
+            if (started) handler.postDelayed(this, idle ? POLL_IDLE_MS : POLL_ACTIVE_MS);
         }
     };
 
@@ -67,7 +72,7 @@ final class EvfSensor {
             lastEvf = initial;
             listener.onEvfChanged(initial);
         }
-        handler.postDelayed(poll, POLL_MS);
+        if (started) handler.postDelayed(poll, idle ? POLL_IDLE_MS : POLL_ACTIVE_MS);
     }
 
     private boolean queryEvf() {

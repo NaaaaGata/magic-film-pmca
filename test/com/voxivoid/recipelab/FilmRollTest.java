@@ -90,6 +90,10 @@ class FilmRollTest {
 
     @Test void nominalDxIsoAndCameraSnapping() {
         assertEquals(400, FilmRoll.nominalIso(Fixtures.recipe("Kodak Portra 400")));
+        assertEquals(800, FilmRoll.nominalIso(Fixtures.recipe("Kodak Portra 800")));
+        assertEquals(100, FilmRoll.nominalIso(Fixtures.recipe("Kodak Pro Image 100")));
+        assertEquals(100, FilmRoll.nominalIso(Fixtures.recipe("Fujicolor 100")));
+        assertEquals(400, FilmRoll.nominalIso(Fixtures.recipe("Fuji Simple Ace 400")));
         assertEquals(50, FilmRoll.nominalIso(Fixtures.recipe("Velvia")));
         assertEquals(64, FilmRoll.nominalIso(Fixtures.recipe("Kodachrome 64")));
         assertEquals(800, FilmRoll.nominalIso(Fixtures.recipe("Cinestill 800T")));
@@ -108,11 +112,17 @@ class FilmRollTest {
     }
 
     @Test void everyBuiltInRecipeMapsToExistingFilmArtworkPng() throws Exception {
+        assertEquals("fujicolor_100", FilmRoll.filmArtKey(Fixtures.recipe("Fujicolor 100")));
+        assertEquals("fuji_simpleace", FilmRoll.filmArtKey(Fixtures.recipe("Fuji Simple Ace 400")));
+        assertEquals("kodak_portra800", FilmRoll.filmArtKey(Fixtures.recipe("Kodak Portra 800")));
+        assertEquals("kodak_proimage", FilmRoll.filmArtKey(Fixtures.recipe("Kodak Pro Image 100")));
         File dir = new File("assets/ml/films");
         assumeTrue(dir.isDirectory(), "run from repository root");
+        java.util.Set<String> keys = new java.util.HashSet<String>();
         for (Recipes.Recipe recipe : Recipes.ALL) {
             String key = FilmRoll.filmArtKey(recipe);
             assertNotNull(key);
+            assertTrue(keys.add(key), "duplicate artwork key " + key + " for " + recipe.name);
             File png = new File(dir, key + ".png");
             assertTrue(png.isFile(), "missing film artwork " + png + " for " + recipe.name);
             byte[] bytes = Files.readAllBytes(png.toPath());
@@ -125,5 +135,6 @@ class FilmRollTest {
                 assertTrue(dot >= 1 && dot <= 8, "SD filename must satisfy DOS 8.3: " + c);
             }
         }
+        assertEquals(Recipes.ALL.length, keys.size());
     }
 }

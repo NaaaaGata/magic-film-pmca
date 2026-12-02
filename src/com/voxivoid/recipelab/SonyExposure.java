@@ -122,38 +122,51 @@ final class SonyExposure {
         }
     }
 
-    static boolean stepShutter(Object cameraEx, int dir) {
-        if (cameraEx == null || dir == 0) return false;
+    static Camera.Parameters createEmptyParameters(Object cameraEx) {
+        if (cameraEx == null) return null;
         try {
             initCameraEx(cameraEx.getClass());
-            Method m = dir > 0 ? mIncShutter : mDecShutter;
+            if (mCreateEmpty == null) return null;
+            return (Camera.Parameters) mCreateEmpty.invoke(cameraEx);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    static boolean stepShutter(Object cameraEx, int steps) {
+        if (cameraEx == null || steps == 0) return false;
+        try {
+            initCameraEx(cameraEx.getClass());
+            Method m = steps > 0 ? mIncShutter : mDecShutter;
             if (m == null) return false;
-            m.invoke(cameraEx);
+            int n = Math.min(12, Math.abs(steps));
+            for (int i = 0; i < n; i++) m.invoke(cameraEx);
             return true;
         } catch (Throwable t) {
             return false;
         }
     }
 
-    static boolean stepAperture(Object cameraEx, int dir) {
-        if (cameraEx == null || dir == 0) return false;
+    static boolean stepAperture(Object cameraEx, int steps) {
+        if (cameraEx == null || steps == 0) return false;
         try {
             initCameraEx(cameraEx.getClass());
-            Method m = dir > 0 ? mIncAperture : mDecAperture;
+            Method m = steps > 0 ? mIncAperture : mDecAperture;
             if (m == null) return false;
-            m.invoke(cameraEx);
+            int n = Math.min(12, Math.abs(steps));
+            for (int i = 0; i < n; i++) m.invoke(cameraEx);
             return true;
         } catch (Throwable t) {
             return false;
         }
     }
 
-    static boolean stepProgramShift(Object cameraEx, int dir) {
-        if (cameraEx == null || dir == 0) return false;
+    static boolean stepProgramShift(Object cameraEx, int steps) {
+        if (cameraEx == null || steps == 0) return false;
         try {
             initCameraEx(cameraEx.getClass());
             if (mAdjProgram == null) return false;
-            mAdjProgram.invoke(cameraEx, dir > 0 ? 1 : -1);
+            mAdjProgram.invoke(cameraEx, steps);
             return true;
         } catch (Throwable t) {
             return false;

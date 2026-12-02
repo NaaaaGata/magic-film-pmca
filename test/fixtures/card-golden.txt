@@ -6,17 +6,30 @@
 #   each rectangle left,top,right,bottom; a list of them separated by ';'
 cells|AQADAgIDAAoIEQYAAENhcmQ|Creative Style=Portrait|Saturation=-1|Contrast=-1|Sharpness=0|White balance=Auto A3 G1|Exposure=+0.7 EV|DRO=Auto
 cells|AQADAAEDAAgGEQYAAENhcmQ|Creative Style=Portrait|Saturation=-3|Contrast=-2|Sharpness=0|White balance=Auto A1 M1|Exposure=+0.7 EV|DRO=Auto
+cells|AQADAQEDAAgIEAYAAENhcmQ|Creative Style=Portrait|Saturation=-2|Contrast=-2|Sharpness=0|White balance=Auto A1 G1|Exposure=+0.3 EV|DRO=Auto
 cells|AQAABQQDAAoIEAYAAENhcmQ|Creative Style=Standard|Saturation=+2|Contrast=+1|Sharpness=0|White balance=Auto A3 G1|Exposure=+0.3 EV|DRO=Auto
+cells|AQAABAQDAAkIEAYAAENhcmQ|Creative Style=Standard|Saturation=+1|Contrast=+1|Sharpness=0|White balance=Auto A2 G1|Exposure=+0.3 EV|DRO=Auto
+cells|AQADAwIEAAkHEAYAAENhcmQ|Creative Style=Portrait|Saturation=0|Contrast=-1|Sharpness=+1|White balance=Auto A2|Exposure=+0.3 EV|DRO=Auto
 cells|AQAAAwMDAAcIEAYAAENhcmQ|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto G1|Exposure=+0.3 EV|DRO=Auto
 cells|AQAABgQEAAcHDgYAAENhcmQ|Creative Style=Standard|Saturation=+3|Contrast=+1|Sharpness=+1|White balance=Auto|Exposure=-0.3 EV|DRO=Auto
+cells|AQAGBgQDAAYHDgYAAENhcmQ|Creative Style=Clear|Saturation=+3|Contrast=+1|Sharpness=0|White balance=Auto B1|Exposure=-0.3 EV|DRO=Auto
 cells|AQAHBgUEAAYHDgYAAENhcmQ|Creative Style=Deep|Saturation=+3|Contrast=+2|Sharpness=+1|White balance=Auto B1|Exposure=-0.3 EV|DRO=Auto
 cells|AQAFAwUFAAcHEAYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+2|Sharpness=+2|White balance=Auto|Exposure=+0.3 EV|DRO=Auto
+cells|AQAFAwUGAAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+2|Sharpness=+3|White balance=Auto|Exposure=0 EV|DRO=Auto
+cells|AQAAAwMEAAcIEAYAAENhcmQ|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=+1|White balance=Auto G1|Exposure=+0.3 EV|DRO=Auto
+cells|AQAAAwMDAAYIDwYAAENhcmQ|Creative Style=Standard|Saturation=0|Contrast=0|Sharpness=0|White balance=Auto B1 G1|Exposure=0 EV|DRO=Auto
+cells|AQAIAgIEAAcIEAYAAENhcmQ|Creative Style=Light|Saturation=-1|Contrast=-1|Sharpness=+1|White balance=Auto G1|Exposure=+0.3 EV|DRO=Auto
 cells|AQAIAQEDAAYIEQYAAENhcmQ|Creative Style=Light|Saturation=-2|Contrast=-2|Sharpness=0|White balance=Auto B1 G1|Exposure=+0.7 EV|DRO=Auto
 cells|AQAABAQDAAgIEAYAAENhcmQ|Creative Style=Standard|Saturation=+1|Contrast=+1|Sharpness=0|White balance=Auto A1 G1|Exposure=+0.3 EV|DRO=Auto
+cells|AQADBAQDAAkIEAYAAENhcmQ|Creative Style=Portrait|Saturation=+1|Contrast=+1|Sharpness=0|White balance=Auto A2 G1|Exposure=+0.3 EV|DRO=Auto
+cells|AQAABAUBAAgJEAYAAENhcmQ|Creative Style=Standard|Saturation=+1|Contrast=+2|Sharpness=-2|White balance=Auto A1 G2|Exposure=+0.3 EV|DRO=Auto
 cells|AQADAQEDAAgHEAYAAENhcmQ|Creative Style=Portrait|Saturation=-2|Contrast=-2|Sharpness=0|White balance=Auto A1|Exposure=+0.3 EV|DRO=Auto
 cells|AQAABAMDAAcHDwYAAENhcmQ|Creative Style=Standard|Saturation=+1|Contrast=0|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
 cells|AQABBgUDAAcHDwYAAENhcmQ|Creative Style=Vivid|Saturation=+3|Contrast=+2|Sharpness=0|White balance=Auto|Exposure=0 EV|DRO=Auto
+cells|AQADAwIDAAgHEAYAAENhcmQ|Creative Style=Portrait|Saturation=0|Contrast=-1|Sharpness=0|White balance=Auto A1|Exposure=+0.3 EV|DRO=Auto
 cells|AQAAAgUDAAoIDgYAAENhcmQ|Creative Style=Standard|Saturation=-1|Contrast=+2|Sharpness=0|White balance=Auto A3 G1|Exposure=-0.3 EV|DRO=Auto
+cells|AQAAAAYEAAYIDwYAAENhcmQ|Creative Style=Standard|Saturation=-3|Contrast=+3|Sharpness=+1|White balance=Auto B1 G1|Exposure=0 EV|DRO=Auto
+cells|AQACAAECAAcHDgMAAENhcmQ|Creative Style=Neutral|Saturation=-3|Contrast=-2|Sharpness=-1|White balance=Auto|Exposure=-0.3 EV|DRO=Level 3
 cells|AQAFAwQEAAcHDwYAAENhcmQ|Creative Style=B&W|Saturation=0|Contrast=+1|Sharpness=+1|White balance=Auto|Exposure=0 EV|DRO=Auto
 cells|AQACAwMDIAcGEAYAAENhcmQ|Creative Style=Neutral|Saturation=0|Contrast=0|Sharpness=0|White balance=3200K M1|Exposure=+0.3 EV|DRO=Auto
 cells|AQAAAQIDNwYGDwYAAENhcmQ|Creative Style=Standard|Saturation=-2|Contrast=-1|Sharpness=0|White balance=5500K B1 M1|Exposure=0 EV|DRO=Auto

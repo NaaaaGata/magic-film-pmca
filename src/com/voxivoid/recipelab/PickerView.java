@@ -27,6 +27,7 @@ public class PickerView extends View {
             tagBg = new Paint(Paint.ANTI_ALIAS_FLAG), star = new Paint(Paint.ANTI_ALIAS_FLAG), can = new Paint(Paint.ANTI_ALIAS_FLAG),
             bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
     private final RectF r = new RectF();
+    private final String[] heroLines = new String[2];
     private final float d;
     private final Legend legend;
     private Keys.Caps caps = Keys.Caps.UNKNOWN;
@@ -77,13 +78,13 @@ public class PickerView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        float w = getWidth(), h = getHeight(), pad = 10 * d;
+        float w = getWidth(), h = getHeight(), pad = 8 * d;
         c.drawRect(0, 0, w, h, bg);
 
         int g = group;
         boolean favGroup = g == Favorites.GROUP, mixed = favGroup || g == Favorites.ALL;   // mixed: rows of several brands
         int count = Favorites.groupCount(g, favs, lib);
-        float colX = w * 0.25f;                                 // narrowed left brand column for bigger film showcase
+        float colX = w * 0.23f;                                 // narrowed left brand column for bigger film showcase
         int mode = column == 0 ? Keys.H_BRANDS : lib.isCustom(selected) ? Keys.H_RECIPES_CUSTOM : Keys.H_RECIPES;
         Keys.Hints hints = Keys.hints(mode, caps);
         float legTop = h - pad - legend.height(legend.lines(w - 2 * pad, hints)) + 2 * d;   // the legend, on as many lines as it needs
@@ -143,25 +144,45 @@ public class PickerView extends View {
             r.set(x, listTop, x + 4 * d, listTop + heroH);
             c.drawRoundRect(r, 2 * d, 2 * d, tagBg);
 
-            float artW = 90 * d, artH = 62 * d;
+            float artW = 74 * d, artH = 56 * d;
             Bitmap selArt = MlAssets.filmArt(getContext(), selRc, null);
             if (selArt != null && selArt.getWidth() > 0 && selArt.getHeight() > 0) {
-                r.set(x + 8 * d, listTop + (heroH - artH) / 2f, x + 8 * d + artW, listTop + (heroH + artH) / 2f);
+                r.set(x + 7 * d, listTop + (heroH - artH) / 2f, x + 7 * d + artW, listTop + (heroH + artH) / 2f);
                 c.drawBitmap(selArt, null, r, bmpPaint);
             }
-            float hx = x + 8 * d + artW + 8 * d;
+            float hx = x + 7 * d + artW + 7 * d;
             float hr = x + heroW - 8 * d;
+            float textMaxHero = Math.max(40 * d, hr - hx);
             int selIso = FilmRoll.nominalIso(selRc);
             String isoChip = (dxIsoSync ? "DX " : "") + "ISO " + selIso;
-            float isoTx = tag(c, isoChip, hr, listTop + 4 * d, false, dxIsoSync ? 0xFFD97706 : 0x33FFFFFF, 0xFFFFFFFF);
+            tag(c, isoChip, hr, listTop + 2 * d, false, dxIsoSync ? 0xFFD97706 : 0x33FFFFFF, 0xFFFFFFFF);
             head.setColor(accent);
-            c.drawText(FilmRoll.brandCode(selRc), hx, listTop + 17 * d, head);
+            c.drawText(FilmRoll.brandCode(selRc), hx, listTop + 15 * d, head);
             heroTitle.setColor(0xFFFFFFFF);
-            String selTitle = selRc != null ? Recipes.displayName(selRc) : "";
-            c.drawText(ellipsize(selTitle, heroTitle, Math.max(30 * d, hr - hx)), hx, listTop + 40 * d, heroTitle);
+            String selTitle = selRc != null ? Recipes.stockDisplayName(selRc) : "";
+            heroTitle.setTextSize(17.5f * d);
+            float tw = heroTitle.measureText(selTitle);
+            if (tw <= textMaxHero) {
+                c.drawText(selTitle, hx, listTop + 38 * d, heroTitle);
+            } else if (tw * (12.5f / 17.5f) <= textMaxHero) {
+                heroTitle.setTextSize(17.5f * d * textMaxHero / tw);
+                c.drawText(selTitle, hx, listTop + 37 * d, heroTitle);
+            } else {
+                heroTitle.setTextSize(12.5f * d);
+                int lines = TextFit.wrap(selTitle, new TextFit.Width() {
+                    public float of(String s, int a, int b) { return heroTitle.measureText(s, a, b); }
+                }, textMaxHero, heroLines, 2);
+                for (int li = 0; li < lines; li++) {
+                    c.drawText(heroLines[li], hx, listTop + (30 + li * 14) * d, heroTitle);
+                }
+            }
             small.setColor(0xB3FFFFFF);
             String heroSub = selRc != null ? selRc.summary() : "";
-            c.drawText(ellipsize(heroSub, small, Math.max(30 * d, Math.min(hr, isoTx - 4 * d) - hx + 60 * d)), hx, listTop + 57 * d, small);
+            small.setTextSize(10 * d);
+            float sw = small.measureText(heroSub);
+            if (sw > textMaxHero) small.setTextSize(Math.max(8.5f * d, 10 * d * textMaxHero / sw));
+            c.drawText(ellipsize(heroSub, small, textMaxHero), hx, listTop + 59 * d, small);
+            small.setTextSize(10.5f * d);
 
             float itemsTop = listTop + heroH + 6 * d;
             float itemsH = Math.max(30 * d, bottom - itemsTop);
@@ -173,7 +194,6 @@ public class PickerView extends View {
             if (scroll) { first = Math.max(0, Math.min(selPos - visible / 2, count - visible)); }
             float xr = w - pad - (scroll ? sbW + 6 * d : 0);
             y = itemsTop;
-            item.setTextSize(14.5f * d);
             for (int k = first; k < Math.min(count, first + visible); k++, y += rh) {
                 int idx = Favorites.recipeAt(g, k, favs, lib);
                 boolean on = idx == selected, active = on && column == 1;
@@ -182,10 +202,10 @@ public class PickerView extends View {
                 Bitmap art = MlAssets.filmThumb(getContext(), rc, null);
                 float tx0;
                 if (art != null && art.getWidth() > 0 && art.getHeight() > 0) {
-                    float aw = 32 * d, ah = 24 * d;
+                    float aw = 28 * d, ah = 21 * d;
                     r.set(x + 1 * d, y + (rh - ah) / 2f, x + 1 * d + aw, y + (rh + ah) / 2f);
                     c.drawBitmap(art, null, r, bmpPaint);
-                    tx0 = x + aw + 8 * d;
+                    tx0 = x + aw + 6 * d;
                 } else {
                     drawCanister(c, x, y + rh / 2f, rc.group, active);
                     tx0 = x + 16 * d;
@@ -200,10 +220,15 @@ public class PickerView extends View {
                 if (!favGroup && favs.contains(idx)) { star.setColor(active ? INK : STAR_AMBER); Legend.star(c, tx - 6 * d, y + rh / 2f, 6 * d, star); tx -= 14 * d; }
 
                 item.setColor(active ? INK : on ? ACCENT : 0xFFFFFFFF); item.setFakeBoldText(on);
-                String original = Recipes.originalName(rc), brand = mixed ? Recipes.groupLabel(rc.group) : null;
+                String disp = Recipes.stockDisplayName(rc);
+                String original = Recipes.stockOriginalName(rc);
+                String brand = mixed ? ((rc.group == 3 || rc.group == 5) ? FilmRoll.brandCode(rc) : Recipes.groupLabel(rc.group)) : null;
                 String detail = brand != null && original != null ? brand + "  ·  " + original : brand != null ? brand : original;
                 float textMax = Math.max(30 * d, tx - tx0);
-                c.drawText(ellipsize(Recipes.displayName(rc), item, textMax), tx0, detail == null ? y + rh / 2 + item.getTextSize() * 0.36f : y + 14.5f * d, item);
+                item.setTextSize(14 * d);
+                float dw = item.measureText(disp);
+                if (dw > textMax) item.setTextSize(Math.max(10.5f * d, 14 * d * textMax / dw));
+                c.drawText(ellipsize(disp, item, textMax), tx0, detail == null ? y + rh / 2 + item.getTextSize() * 0.36f : y + 14.5f * d, item);
                 small.setColor(active ? 0xAA061018 : 0x80FFFFFF);
                 if (detail != null) c.drawText(ellipsize(detail, small, textMax), tx0, y + 25.5f * d, small);
             }

@@ -36,9 +36,9 @@
 
             <ImageView
                 android:id="@+id/film_art"
-                android:layout_width="92dp"
-                android:layout_height="68dp"
-                android:layout_marginRight="12dp"
+                android:layout_width="82dp"
+                android:layout_height="62dp"
+                android:layout_marginRight="10dp"
                 android:scaleType="fitCenter" />
 
             <LinearLayout
@@ -47,7 +47,7 @@
                 android:layout_weight="1"
                 android:orientation="vertical">
 
-                <!-- brand and position, over the name: "KODAK   1 / 20" + live exposure summary -->
+                <!-- brand and position, over the name: "KODAK   1 / 12" + live exposure summary -->
                 <LinearLayout
                     android:layout_width="fill_parent"
                     android:layout_height="wrap_content"
@@ -74,30 +74,42 @@
                         android:singleLine="true" />
                 </LinearLayout>
 
-                <!-- name, then its badges. The row is as wide as its content, so the badges sit right after a short name; the
-                     name alone has a weight, so it alone gives way — cut with an ellipsis — when everything does not fit -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
+                <!-- Dedicated full-width line for the film stock model name -->
+                <TextView
+                    android:id="@+id/name"
+                    android:layout_width="fill_parent"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:textSize="23sp"
+                    android:textStyle="bold"
+                    android:textColor="#FFFFFFFF"
+                    android:shadowColor="#AA000000"
+                    android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2"
+                    android:singleLine="true" />
+
+                <!-- Canonical English model name (if translated) + compact status badges below -->
+                <LinearLayout
+                    android:layout_width="fill_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
                     android:orientation="horizontal"
                     android:gravity="center_vertical">
                     <TextView
-                        android:id="@+id/name"
-                        android:layout_width="wrap_content"
+                        android:id="@+id/name_original"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:layout_marginRight="6dp"
                         android:ellipsize="end"
-                        android:textSize="25sp"
-                        android:textStyle="bold"
-                        android:textColor="#FFFFFFFF"
-                        android:shadowColor="#AA000000"
-                        android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2"
-                        android:singleLine="true" />
+                        android:textSize="10sp"
+                        android:textColor="#9FFFFFFF"
+                        android:singleLine="true"
+                        android:visibility="gone" />
                     <TextView
                         android:id="@+id/badge"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginLeft="8dp"
+                        android:layout_marginLeft="0dp"
                         android:paddingLeft="6dp" android:paddingRight="6dp"
                         android:paddingTop="2dp" android:paddingBottom="2dp"
                         android:textSize="10sp"
@@ -146,17 +158,6 @@
                         android:layout_marginLeft="6dp"
                         android:visibility="gone" />
                 </LinearLayout>
-
-                <!-- the canonical name under a translated one (Recipes.originalName) -->
-                <TextView
-                    android:id="@+id/name_original"
-                    android:layout_width="fill_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="-1dp"
-                    android:textSize="10sp"
-                    android:textColor="#9FFFFFFF"
-                    android:singleLine="true"
-                    android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
 
@@ -169,21 +170,11 @@
             android:textColor="#A6FFFFFF"
             android:maxLines="3" />
 
-        <HorizontalScrollView
-            android:id="@+id/chipscroll"
-            android:focusable="false"
-            android:focusableInTouchMode="false"
-            android:descendantFocusability="blocksDescendants"
+        <com.voxivoid.recipelab.ChipStripView
+            android:id="@+id/chip_strip"
             android:layout_width="fill_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:scrollbars="none">
-            <LinearLayout
-                android:id="@+id/chips"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
+            android:layout_marginTop="5dp" />
 
         <!-- edit buttons, while the recipe has edits: Save, Copy, Apply, Restore -->
         <LinearLayout

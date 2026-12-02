@@ -77,4 +77,41 @@ final class Dcf {
 
     /** orders two {@link #numbers}: by folder, then by file */
     static int compare(int[] a, int[] b) { return a[0] != b[0] ? a[0] - b[0] : a[1] - b[1]; }
+
+    /**
+     * DCF image files (.JPG/.JPEG/.ARW) numbered strictly above {@code after} (or all when {@code after} is null),
+     * ordered oldest-to-newest and capped to the newest {@code maxFiles}. Walks folders from highest down.
+     */
+    static List<File> filesAfter(File dcim, int[] after, int maxFiles) {
+        List<File> found = new ArrayList<File>();
+        File[] all = dcim == null || maxFiles <= 0 ? null : dcim.listFiles();
+        if (all == null) return found;
+        List<File> folders = new ArrayList<File>();
+        for (File f : all) if (f.isDirectory() && folder(f.getName()) > 0) folders.add(f);
+        Collections.sort(folders, new Comparator<File>() {
+            @Override public int compare(File a, File b) { return folder(b.getName()) - folder(a.getName()); }
+        });
+        for (File dir : folders) {
+            if (after != null && folder(dir.getName()) < after[0]) break;
+            String[] names = dir.list();
+            if (names == null) continue;
+            for (String n : names) {
+                String u = n.toUpperCase(Locale.US);
+                if (!u.endsWith(".JPG") && !u.endsWith(".JPEG") && !u.endsWith(".ARW")) continue;
+                File f = new File(dir, n);
+                int[] k = numbers(f.getPath());
+                if (k != null && (after == null || compare(k, after) > 0)) found.add(f);
+            }
+        }
+        Collections.sort(found, new Comparator<File>() {
+            @Override public int compare(File a, File b) {
+                int cmp = Dcf.compare(numbers(a.getPath()), numbers(b.getPath()));
+                return cmp != 0 ? cmp : a.getName().compareToIgnoreCase(b.getName());
+            }
+        });
+        if (found.size() > maxFiles) {
+            return new ArrayList<File>(found.subList(found.size() - maxFiles, found.size()));
+        }
+        return found;
+    }
 }

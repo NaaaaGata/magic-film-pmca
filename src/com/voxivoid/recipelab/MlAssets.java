@@ -25,6 +25,7 @@ final class MlAssets {
     private static boolean filmTried;
     private static Bitmap logoBmp;
     private static boolean logoTried;
+    private static volatile boolean preloaded;
     private static final Map<Integer, Bitmap> ICONS = new HashMap<Integer, Bitmap>();
     private static final Map<String, Bitmap> FILM_ARTS = new HashMap<String, Bitmap>();
     private static final Map<String, Bitmap> FILM_THUMBS = new HashMap<String, Bitmap>();
@@ -101,6 +102,7 @@ final class MlAssets {
         String assetKey = FilmRoll.filmArtKey(r);
         if (FILM_ARTS.containsKey(assetKey)) return FILM_ARTS.get(assetKey);
         Bitmap b = loadPng(c, "ml/films/" + assetKey + ".png");
+        if (FILM_ARTS.size() >= 12) FILM_ARTS.clear();
         FILM_ARTS.put(assetKey, b);
         return b;
     }
@@ -119,6 +121,30 @@ final class MlAssets {
         }
         FILM_THUMBS.put(assetKey, thumb);
         return thumb;
+    }
+
+    /** Warms bundled fonts, logo, and 20 stock artworks + thumbnails on a low-priority daemon thread. */
+    static void preloadAsync(final Context appCtx, final File cardRoot) {
+        if (preloaded || appCtx == null) return;
+        if (Runtime.getRuntime().maxMemory() < 24L * 1024L * 1024L) return;
+        preloaded = true;
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                osdFont(appCtx);
+                filmFont(appCtx);
+                logo(appCtx);
+                for (int i = 0; i < Recipes.ALL.length; i++) {
+                    filmThumb(appCtx, Recipes.ALL[i], cardRoot);
+                    if ((i & 3) == 3) {
+                        try { Thread.sleep(5); } catch (InterruptedException ignored) { return; }
+                    }
+                }
+            }
+        }, "ml-preload");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
     }
 
     private static Bitmap decodeSdFilm(File f) {

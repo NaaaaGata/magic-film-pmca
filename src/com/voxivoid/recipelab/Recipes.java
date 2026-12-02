@@ -123,22 +123,35 @@ public class Recipes {
     public static final Recipe FACTORY_LOOK = new Recipe(-1, "Factory Standard", 100, STD, 0, 0, 0, AUTO, 0, 0, 0, 0, 0, DRO_AUTO, 0, null);
 
     public static final Recipe[] ALL = {
-        // ---- Kodak (7)
+        // ---- Kodak (12)
         film(KODAK,  "Kodak Portra 400",                400,  PORTRAIT,-1, -1,  0, AUTO, 0,     3,  1,  0,  2, 6),
         film(KODAK,  "Kodak Portra 160",                160,  PORTRAIT,-3, -2,  0, AUTO, 0,     1, -1,  0,  2, 6),
+        film(KODAK,  "Kodak Portra 800",                800,  PORTRAIT,-2, -2,  0, AUTO, 0,     1,  1,  0,  1, 6),
         film(KODAK,  "Kodak Gold 200",                  200,  STD,      2,  1,  0, AUTO, 0,     3,  1,  0,  1, 6),
+        film(KODAK,  "Kodak Color Plus 200",            200,  STD,      1,  1,  0, AUTO, 0,     2,  1,  0,  1, 6),
+        film(KODAK,  "Kodak Pro Image 100",             100,  PORTRAIT, 0, -1,  1, AUTO, 0,     2,  0,  0,  1, 6),
         film(KODAK,  "Kodak Ultra Max 400",             400,  STD,      0,  0,  0, AUTO, 0,     0,  1,  0,  1, 6),
         film(KODAK,  "Kodak Ektar 100",                 100,  STD,      3,  1,  1, AUTO, 0,     0,  0,  0, -1, 6),
+        film(KODAK,  "Kodak Ektachrome E100",           100,  CLEAR,    3,  1,  0, AUTO, 0,    -1,  0,  0, -1, 6),
         film(KODAK,  "Kodachrome 64",                    64,  DEEP,     3,  2,  1, AUTO, 0,    -1,  0,  0, -1, 6),
         film(KODAK,  "Kodak Tri-X 400",                 400,  MONO,     0,  2,  2, AUTO, 0,     0,  0,  0,  1, 6),
-        // ---- Fuji Film (3)
+        film(KODAK,  "Kodak T-Max 400",                 400,  MONO,     0,  2,  3, AUTO, 0,     0,  0,  0,  0, 6),
+        // ---- Fuji Film (8)
+        film(FFILM,  "Fujicolor 100",                   100,  STD,      0,  0,  1, AUTO, 0,     0,  1,  0,  1, 6),
+        film(FFILM,  "Fuji C200",                       200,  STD,      0,  0,  0, AUTO, 0,    -1,  1),
+        film(FFILM,  "Fuji Reala 100",                  100,  LIGHT,   -1, -1,  1, AUTO, 0,     0,  1,  0,  1, 6),
         film(FFILM,  "Fuji Pro 400H",                   400,  LIGHT,   -2, -2,  0, AUTO, 0,    -1,  1,  0,  2, 6),
         film(FFILM,  "Fuji Superia 400",                400,  STD,      1,  1,  0, AUTO, 0,     1,  1,  0,  1, 6),
+        film(FFILM,  "Fuji Superia Premium 400",        400,  PORTRAIT, 1,  1,  0, AUTO, 0,     2,  1,  0,  1, 6),
+        film(FFILM,  "Fuji Simple Ace 400",             400,  STD,      1,  2, -2, AUTO, 0,     1,  2,  0,  1, 6),
         film(FFILM,  "Fuji Natura 1600",               1600,  PORTRAIT,-2, -2,  0, AUTO, 0,     1,  0,  0,  1, 6),
-        // ---- Fuji Sim (4)
+        // ---- Fuji Sim (7)
         film(FSIM,   "Provia",                          100,  STD,      1,  0,  0, AUTO, 0,     0,  0,  0,  0, 6),
         film(FSIM,   "Velvia",                           50,  VIVID,    3,  2,  0, AUTO, 0,     0,  0),
+        film(FSIM,   "Astia",                           100,  PORTRAIT, 0, -1,  0, AUTO, 0,     1,  0,  0,  1, 6),
         film(FSIM,   "Classic Chrome",                  200,  STD,     -1,  2,  0, AUTO, 0,     3,  1,  0, -1, 6),
+        film(FSIM,   "Classic Negative",                200,  STD,     -3,  3,  1, AUTO, 0,    -1,  1,  0,  0, 6),
+        film(FSIM,   "Eterna",                          400,  NEUTRAL, -3, -2, -1, AUTO, 0,     0,  0,  0, -1, 3),
         film(FSIM,   "Acros",                           100,  MONO,     0,  1,  1, AUTO, 0,     0,  0),
         // ---- Cine (2)
         film(CINE,   "Cinestill 800T",                  800,  NEUTRAL,  0,  0,  0, K,    3200,  0, -1,  0,  1, 6),
@@ -202,4 +215,41 @@ public class Recipes {
     public static String originalName(Recipe r) { String d = displayName(r); return d.equals(r.name) ? null : r.name; }
     /** a brand as the list shows it, or "Custom" for a custom recipe */
     public static String groupLabel(int g) { return g == CUSTOM ? Lang.t("group_custom") : Lang.label("group_" + Lang.slug(GROUPS[g]), GROUPS[g]); }
+
+    private static final String[] MAKER_PREFIXES = {
+        "Kodak ", "コダック ", "柯达 ", "柯達 ", "코닥 ",
+        "Fuji ", "フジ ", "富士 ", "후지 ",
+        "Cinestill ", "CineStill ",
+        "Ilford ", "イルフォード ", "伊尔福 ", "伊爾福 ", "일포드 ",
+        "Agfa ", "アグファ ", "爱克发 ", "愛克發 ", "아그파 "
+    };
+
+    /** Strips redundant maker prefix ("Kodak ", "Fuji ", etc.) when a brand header is already shown above the title. */
+    public static String stripMakerPrefix(String s, Recipe r) {
+        if (s == null || r == null || r.isCustom()) return s;
+        if (s.startsWith("フジカラー ") && !s.equals("フジカラー 100")) {
+            return s.substring("フジカラー ".length());
+        }
+        for (int i = 0; i < MAKER_PREFIXES.length; i++) {
+            String p = MAKER_PREFIXES[i];
+            if (s.startsWith(p) && s.length() > p.length()) {
+                return s.substring(p.length());
+            }
+        }
+        return s;
+    }
+
+    /** Film model name without redundant maker prefix, for cards/panels that already display the maker above it. */
+    public static String stockDisplayName(Recipe r) {
+        if (r == null) return "";
+        return r.isCustom() ? r.name : stripMakerPrefix(displayName(r), r);
+    }
+
+    /** Canonical English model name (without maker prefix) when stockDisplayName is translated; null when identical. */
+    public static String stockOriginalName(Recipe r) {
+        if (r == null || r.isCustom()) return null;
+        String d = stockDisplayName(r);
+        String canon = stripMakerPrefix(r.name, r);
+        return d.equalsIgnoreCase(canon) ? null : canon;
+    }
 }

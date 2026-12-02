@@ -32,6 +32,11 @@ public class MlOsdView extends View {
             bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG),
             seg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
+    private final String[] titleLines = new String[2];
+    private Paint activeMeasurePaint;
+    private final TextFit.Width paintWidth = new TextFit.Width() {
+        public float of(String s, int a, int b) { return activeMeasurePaint.measureText(s, a, b); }
+    };
 
     private int overlay = Params.OV_FULL;
     private boolean browserOpen = false;
@@ -394,11 +399,12 @@ public class MlOsdView extends View {
             c.drawText(clock, w - pad - 10 * d - mono.measureText(clock), pad + 15 * d, mono);
         }
 
-        // Left: Film box reminder window (tucked film tab)
-        float cardL = pad + 14 * d;
-        float cardT = pad + 26 * d;
-        float cardW = (w - 2 * pad - 38 * d) * 0.60f;
-        float cardH = h - 2 * pad - 56 * d;
+        // Left: Film box reminder window (full-width header + title + centered 35mm box art below)
+        float cardL = pad + 10 * d;
+        float cardT = pad + 25 * d;
+        float gap = 10 * d;
+        float cardW = (w - 2 * pad - 20 * d - gap) * 0.63f;
+        float cardH = h - 2 * pad - 54 * d;
         r.set(cardL, cardT, cardL + cardW, cardT + cardH);
         fill.setColor(0xFF11151D);
         c.drawRoundRect(r, 4 * d, 4 * d, fill);
@@ -407,56 +413,96 @@ public class MlOsdView extends View {
         c.drawRoundRect(r, 4 * d, 4 * d, stroke);
 
         int accent = recipe != null ? FilmRoll.stockAccent(recipe.group) : CYAN;
-        r.set(cardL, cardT, cardL + cardW, cardT + 8 * d);
+        r.set(cardL, cardT, cardL + cardW, cardT + 5 * d);
         fill.setColor(accent);
         c.drawRoundRect(r, 2 * d, 2 * d, fill);
 
-        float tx = cardL + 12 * d;
-        float artTop = cardT + 12 * d;
-        Bitmap art = MlAssets.filmArt(getContext(), recipe, cardRoot);
-        if (art != null && art.getWidth() > 0 && art.getHeight() > 0) {
-            float maxH = Math.min(88 * d, Math.max(44 * d, cardH * 0.48f));
-            float maxW = cardW * 0.48f;
-            float sc = Math.min(maxW / art.getWidth(), maxH / art.getHeight());
-            float aw = art.getWidth() * sc, ah = art.getHeight() * sc;
-            r.set(cardL + cardW - 10 * d - aw, cardT + 12 * d, cardL + cardW - 10 * d, cardT + 12 * d + ah);
-            c.drawBitmap(art, null, r, bmpPaint);
-            artTop = Math.max(artTop, cardT + 12 * d);
-        }
-        float textW = art != null ? Math.max(60 * d, cardW * 0.48f - 14 * d) : cardW - 24 * d;
+        float tx = cardL + 10 * d;
+        float textW = cardW - 20 * d;
 
-        filmTitle.setTextSize(12 * d);
+        // Row 1: Maker header on left, ISO / DX pill on right
+        filmTitle.setTextSize(11 * d);
         filmTitle.setColor(accent);
-        c.drawText(FilmRoll.brandCode(recipe), tx, artTop + 13 * d, filmTitle);
+        c.drawText(FilmRoll.brandCode(recipe), tx, cardT + 17 * d, filmTitle);
 
-        String stockName = recipe != null ? Recipes.displayName(recipe) : "NO FILM";
-        final Paint namePaint = isAscii(stockName) ? filmTitle : uiBold;
-        namePaint.setTextSize((isAscii(stockName) ? 23 : 18) * d);
+        String isoTag = (roll.dxIsoSync() ? "DX " : "ISO ") + FilmRoll.nominalIso(recipe);
+        monoBold.setTextSize(8.5f * d);
+        float pillW = monoBold.measureText(isoTag) + 8 * d;
+        float pillR = cardL + cardW - 10 * d;
+        r.set(pillR - pillW, cardT + 7.5f * d, pillR, cardT + 19.5f * d);
+        fill.setColor(roll.dxIsoSync() ? AMBER : 0x26FFFFFF);
+        c.drawRoundRect(r, 2 * d, 2 * d, fill);
+        monoBold.setColor(roll.dxIsoSync() ? INK : 0xDDFFFFFF);
+        c.drawText(isoTag, r.left + 4 * d, r.centerY() - (monoBold.ascent() + monoBold.descent()) / 2f, monoBold);
+
+        // Row 2: Full-width film model name (without redundant maker prefix)
+        String stockName = recipe != null ? Recipes.stockDisplayName(recipe) : "NO FILM";
+        boolean ascii = isAscii(stockName);
+        Paint namePaint = ascii ? filmTitle : uiBold;
         namePaint.setColor(0xFFFFFFFF);
-        String fittedName = namePaint.measureText(stockName) <= textW ? stockName
-                : TextFit.ellipsize(stockName, new TextFit.Width() {
-            public float of(String s, int a, int b) { return namePaint.measureText(s, a, b); }
-        }, textW);
-        c.drawText(fittedName, tx, artTop + 39 * d, namePaint);
-
-        String sub = recipe != null ? Recipes.originalName(recipe) : null;
-        if (sub == null && recipe != null) sub = recipe.summary();
-        if (sub != null) {
-            ui.setTextSize(10.5f * d);
-            ui.setColor(0x88FFFFFF);
-            String fittedSub = ui.measureText(sub) <= textW ? sub
-                    : TextFit.ellipsize(sub, new TextFit.Width() {
-                public float of(String s, int a, int b) { return ui.measureText(s, a, b); }
-            }, textW);
-            c.drawText(fittedSub, tx, artTop + 56 * d, ui);
+        activeMeasurePaint = namePaint;
+        float max1 = (ascii ? 22f : 17f) * d, min1 = (ascii ? 15.5f : 13f) * d;
+        namePaint.setTextSize(max1);
+        float mw = namePaint.measureText(stockName);
+        float subTop;
+        if (mw <= textW) {
+            c.drawText(stockName, tx, cardT + 38 * d, namePaint);
+            subTop = cardT + 51 * d;
+        } else if (mw * (min1 / max1) <= textW) {
+            namePaint.setTextSize(max1 * textW / mw);
+            c.drawText(stockName, tx, cardT + 37 * d, namePaint);
+            subTop = cardT + 50 * d;
+        } else {
+            float sz2 = (ascii ? 18f : 14.5f) * d;
+            float min2 = (ascii ? 12.5f : 11f) * d;
+            int lines = 1;
+            while (sz2 >= min2) {
+                namePaint.setTextSize(sz2);
+                lines = TextFit.wrap(stockName, paintWidth, textW, titleLines, 2);
+                if (lines <= 1 || !titleLines[lines - 1].endsWith(TextFit.ELLIPSIS)) break;
+                sz2 -= 1f * d;
+            }
+            float lineStep = sz2 * 1.12f;
+            float y0 = cardT + 20 * d + sz2 * 0.88f;
+            for (int i = 0; i < lines; i++) {
+                c.drawText(titleLines[i], tx, y0 + i * lineStep, namePaint);
+            }
+            subTop = y0 + (lines - 1) * lineStep + 12 * d;
         }
 
-        // DX barcode along bottom of film tab
-        drawDxBarcode(c, tx, cardT + cardH - 26 * d, cardW - 24 * d, 16 * d, recipe != null ? recipe.group + 1 : 1);
+        // Row 3: Canonical English model name or recipe summary
+        String sub = recipe != null ? Recipes.stockOriginalName(recipe) : null;
+        if (sub == null && recipe != null) sub = recipe.summary();
+        float artZoneTop = subTop - 6 * d;
+        if (sub != null) {
+            ui.setTextSize(10f * d);
+            ui.setColor(0x99FFFFFF);
+            float sw = ui.measureText(sub);
+            if (sw > textW) ui.setTextSize(Math.max(8f * d, 10f * d * textW / sw));
+            activeMeasurePaint = ui;
+            c.drawText(TextFit.ellipsize(sub, paintWidth, textW), tx, subTop, ui);
+            artZoneTop = subTop + 5 * d;
+        }
+
+        // Row 4: Centered 35mm box + canister artwork in lower pocket window
+        float barcodeH = 12 * d, barcodeY = cardT + cardH - barcodeH - 7 * d;
+        float artZoneBot = barcodeY - 5 * d;
+        Bitmap art = MlAssets.filmArt(getContext(), recipe, cardRoot);
+        if (art != null && art.getWidth() > 0 && art.getHeight() > 0 && artZoneBot - artZoneTop >= 28 * d) {
+            float availW = cardW - 20 * d, availH = artZoneBot - artZoneTop;
+            float sc = Math.min(availW / art.getWidth(), availH / art.getHeight());
+            float aw = art.getWidth() * sc, ah = art.getHeight() * sc;
+            float ax = cardL + (cardW - aw) / 2f, ay = artZoneTop + (availH - ah) / 2f;
+            r.set(ax, ay, ax + aw, ay + ah);
+            c.drawBitmap(art, null, r, bmpPaint);
+        }
+
+        // Row 5: DX barcode along bottom of film tab
+        drawDxBarcode(c, tx, barcodeY, textW, barcodeH, recipe != null ? recipe.group + 1 : 1);
 
         // Right: Recessed 7-segment LED frame counter module
-        float modL = cardL + cardW + 12 * d;
-        float modW = w - pad - 14 * d - modL;
+        float modL = cardL + cardW + gap;
+        float modW = w - pad - 10 * d - modL;
         r.set(modL, cardT, modL + modW, cardT + cardH);
         fill.setColor(0xFF0C0F14);
         c.drawRoundRect(r, 4 * d, 4 * d, fill);
@@ -522,9 +568,13 @@ public class MlOsdView extends View {
         }
 
         // Bottom hint line
-        ui.setTextSize(9.5f * d);
+        float hintMaxW = w - 2 * pad - 20 * d;
+        float hintSize = 9.5f * d;
+        ui.setTextSize(hintSize);
         ui.setColor(0x77FFFFFF);
         String hint = Lang.t(cfg.vfStyle == MlConfig.VF_FILM_PEEK ? "ml_back_hint_peek" : "ml_back_hint_pure");
+        float hw = ui.measureText(hint);
+        if (hw > hintMaxW) ui.setTextSize(Math.max(7.5f * d, hintSize * hintMaxW / hw));
         c.drawText(hint, pad + 10 * d, h - pad - 10 * d, ui);
     }
 

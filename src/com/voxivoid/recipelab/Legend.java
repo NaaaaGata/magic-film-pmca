@@ -73,42 +73,47 @@ public class Legend {
         int[] counts = lineCounts(width, h);
         float cy = top + height() / 2;
         for (int line = 0, at = 0; line < counts.length; at += counts[line], line++, cy += LINE_STEP * d) {
-            int n = counts[line];
-            int[] icons = new int[n], alts = new int[n]; String[] labels = new String[n];
-            System.arraycopy(h.icons, at, icons, 0, n); System.arraycopy(h.alts, at, alts, 0, n); System.arraycopy(h.labels, at, labels, 0, n);
-            draw(c, x, cy, width, icons, alts, labels);
+            draw(c, x, cy, width, h.icons, h.alts, h.labels, at, counts[line]);
         }
         return height(counts.length);
     }
 
     /** draws a legend row built by {@link Keys#hints}: a shortcut icon, where there is one, goes before its key as "Fn / MENU" */
-    public float draw(Canvas c, float x, float cy, float width, Keys.Hints h) { return draw(c, x, cy, width, h.icons, h.alts, h.labels); }
+    public float draw(Canvas c, float x, float cy, float width, Keys.Hints h) {
+        return draw(c, x, cy, width, h.icons, h.alts, h.labels, 0, h.icons.length);
+    }
 
     /** draws icons+labels starting at x, vertically centred on cy, within width; returns the width actually used */
-    public float draw(Canvas c, float x, float cy, float width, int[] icons, String[] labels) { return draw(c, x, cy, width, icons, null, labels); }
+    public float draw(Canvas c, float x, float cy, float width, int[] icons, String[] labels) {
+        return draw(c, x, cy, width, icons, null, labels, 0, icons.length);
+    }
 
-    private float draw(Canvas c, float x, float cy, float width, int[] icons, int[] alts, String[] labels) {
+    private float draw(Canvas c, float x, float cy, float width, int[] icons, int[] alts, String[] labels, int off, int count) {
         float scale = 1f, gap = 14 * d, minGap = 5 * d;
-        float need = measure(scale, minGap, icons, alts, labels);
+        float need = measure(scale, minGap, icons, alts, labels, off, count);
         if (need > width) scale = Math.max(0.6f, width / need);          // shrink everything, gaps stay minimal
-        float used = measure(scale, minGap, icons, alts, labels);
-        if (used < width) gap = Math.min(14 * d, minGap + (width - used) / Math.max(1, icons.length - 1));
+        float used = measure(scale, minGap, icons, alts, labels, off, count);
+        if (used < width) gap = Math.min(14 * d, minGap + (width - used) / Math.max(1, count - 1));
         else gap = minGap;
         setScale(scale);
         float s = 6 * d * scale, ty = cy - (text.ascent() + text.descent()) / 2f, x0 = x;
-        for (int i = 0; i < icons.length; i++) {
-            x += keys(c, icons[i], alts == null ? Keys.I_NONE : alts[i], x, cy, s, ty, scale) + 4 * d * scale;
-            c.drawText(labels[i], x, ty, text);
-            x += text.measureText(labels[i]) + (i < icons.length - 1 ? gap : 0);
+        for (int i = 0; i < count; i++) {
+            int k = off + i;
+            x += keys(c, icons[k], alts == null ? Keys.I_NONE : alts[k], x, cy, s, ty, scale) + 4 * d * scale;
+            c.drawText(labels[k], x, ty, text);
+            x += text.measureText(labels[k]) + (i < count - 1 ? gap : 0);
         }
         return x - x0;
     }
 
-    private float measure(float scale, float gap, int[] icons, int[] alts, String[] labels) {
+    private float measure(float scale, float gap, int[] icons, int[] alts, String[] labels, int off, int count) {
         setScale(scale);
         float s = 6 * d * scale, w = 0;
-        for (int i = 0; i < icons.length; i++)
-            w += keys(nowhere, icons[i], alts == null ? Keys.I_NONE : alts[i], 0, 0, s, 0, scale) + 4 * d * scale + text.measureText(labels[i]) + (i < icons.length - 1 ? gap : 0);
+        for (int i = 0; i < count; i++) {
+            int k = off + i;
+            w += keys(nowhere, icons[k], alts == null ? Keys.I_NONE : alts[k], 0, 0, s, 0, scale) + 4 * d * scale
+                    + text.measureText(labels[k]) + (i < count - 1 ? gap : 0);
+        }
         return w;
     }
 

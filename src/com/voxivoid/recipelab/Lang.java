@@ -78,6 +78,13 @@ final class Lang {
         return s != null ? s : canonical;
     }
 
+    /** thread-safe read-only label lookup in a specific language without mutating {@link #current} */
+    static String labelIn(int lang, String key, String canonical) {
+        int idx = lang >= 0 && lang < COUNT ? lang : EN;
+        String s = idx == EN ? null : TEXT[idx].get(key);
+        return s != null ? s : canonical;
+    }
+
     /** whether a language's own table holds a key — for the tests, which check every table is complete */
     static boolean has(int lang, String key) { return TEXT[lang].containsKey(key); }
 

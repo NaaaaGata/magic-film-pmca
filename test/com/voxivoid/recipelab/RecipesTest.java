@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 class RecipesTest {
 
     @Test void hasTheDocumentedNumberOfRecipes() {
-        assertEquals(20, Recipes.ALL.length,
-                "Curated film stock list keeps 20 iconic films");
+        assertEquals(33, Recipes.ALL.length,
+                "Curated film stock list keeps 33 iconic films");
     }
 
     @Test void namesArePresentAndUnique() {
@@ -226,9 +226,9 @@ class RecipesTest {
     }
 
     @Test void thePanelCountsTheWholeList() {
-        assertEquals("1 / 20", Recipes.position(Recipes.FACTORY));
-        assertEquals("2 / 20", Recipes.position(1));
-        assertEquals("20 / 20", Recipes.position(Recipes.ALL.length - 1));
+        assertEquals("1 / 33", Recipes.position(Recipes.FACTORY));
+        assertEquals("2 / 33", Recipes.position(1));
+        assertEquals("33 / 33", Recipes.position(Recipes.ALL.length - 1));
     }
 
     @Test void nextGroupStartLandsOnTheFirstRecipeOfTheNeighbouringBrand() {
@@ -266,5 +266,32 @@ class RecipesTest {
             assertNull(Recipes.subRuntime(pe, values.length));
         }
         assertEquals("posterization-bw", Recipes.subValues(3)[1], "recipe files keep their own spelling");
+    }
+
+    @Test void stockDisplayNameStripsRedundantMakerPrefix() {
+        Lang.use(Lang.EN);
+        try {
+            assertEquals("Portra 400", Recipes.stockDisplayName(recipe("Kodak Portra 400")));
+            assertNull(Recipes.stockOriginalName(recipe("Kodak Portra 400")));
+            assertEquals("Superia Premium 400", Recipes.stockDisplayName(recipe("Fuji Superia Premium 400")));
+            assertEquals("Fujicolor 100", Recipes.stockDisplayName(recipe("Fujicolor 100")));
+            assertEquals("C200", Recipes.stockDisplayName(recipe("Fuji C200")));
+            assertEquals("Kodachrome 64", Recipes.stockDisplayName(recipe("Kodachrome 64")));
+            assertEquals("50D (Blue Velvet)", Recipes.stockDisplayName(recipe("Cinestill 50D (Blue Velvet)")));
+            assertEquals("HP5", Recipes.stockDisplayName(recipe("Ilford HP5")));
+            assertEquals("Vista 200", Recipes.stockDisplayName(recipe("Agfa Vista 200")));
+            assertEquals("Polaroid / Instax", Recipes.stockDisplayName(recipe("Polaroid / Instax")));
+            assertEquals("Kodak Mine", Recipes.stockDisplayName(CustomRecipes.renamed(Recipes.FACTORY_LOOK, "Kodak Mine")));
+
+            Lang.use(Lang.JA);
+            assertEquals("Portra 400", Recipes.stockDisplayName(recipe("Kodak Portra 400")));
+            assertNull(Recipes.stockOriginalName(recipe("Kodak Portra 400")));
+            assertEquals("スペリアプレミアム 400", Recipes.stockDisplayName(recipe("Fuji Superia Premium 400")));
+            assertEquals("Superia Premium 400", Recipes.stockOriginalName(recipe("Fuji Superia Premium 400")));
+            assertEquals("フジカラー 100", Recipes.stockDisplayName(recipe("Fujicolor 100")));
+            assertEquals("C200", Recipes.stockDisplayName(recipe("Fuji C200")));
+        } finally {
+            Lang.use(Lang.EN);
+        }
     }
 }

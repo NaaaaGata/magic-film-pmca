@@ -220,19 +220,32 @@ final class FilmRoll {
         switch (r.group) {
             case 0: // Kodak
                 if (n.contains("160")) return "kodak_portra160";
+                if (n.contains("800")) return "kodak_portra800";
                 if (n.contains("Portra")) return "kodak_portra";
+                if (n.contains("Color Plus")) return "kodak_colorplus";
+                if (n.contains("Pro Image")) return "kodak_proimage";
                 if (n.contains("Ultra")) return "kodak_ultramax";
+                if (n.contains("Ektachrome") || n.contains("E100")) return "kodak_e100";
                 if (n.contains("Ektar")) return "kodak_ektar";
                 if (n.contains("Kodachrome")) return "kodachrome_64";
+                if (n.contains("T-Max")) return "kodak_tmax";
                 if (n.contains("Tri-X")) return "kodak_trix";
                 return "kodak_gold";
             case 1: // Fuji Film
+                if (n.contains("Fujicolor 100")) return "fujicolor_100";
+                if (n.contains("C200")) return "fuji_c200";
+                if (n.contains("Reala")) return "fuji_reala";
                 if (n.contains("Pro 400H")) return "fuji_pro400h";
+                if (n.contains("Premium")) return "fuji_premium400";
+                if (n.contains("Simple Ace")) return "fuji_simpleace";
                 if (n.contains("Natura")) return "fuji_natura";
                 return "fuji_superia";
             case 2: // Fuji Sim
                 if (n.contains("Velvia")) return "fuji_velvia";
                 if (n.contains("Provia")) return "fuji_provia";
+                if (n.contains("Astia")) return "fuji_astia";
+                if (n.contains("Classic Negative")) return "fuji_classicneg";
+                if (n.contains("Eterna")) return "fuji_eterna";
                 if (n.contains("Acros")) return "fuji_acros";
                 return "fuji_chrome";
             case 3: // Cine
